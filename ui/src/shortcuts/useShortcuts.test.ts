@@ -93,4 +93,24 @@ describe('useShortcuts', () => {
     press('ArrowRight');
     expect(next).toHaveBeenCalledOnce();
   });
+
+  it('does not close the window with the Escape that closed a menu mounted first', () => {
+    // A menu inside the window mounts, and so listens, before the window's
+    // own keys. In the real app React applies the menu's closing between the
+    // two listeners (a microtask checkpoint), so the modal layer is already
+    // gone when the window's listener sees the same Escape.
+    const closeWindow = vi.fn();
+    const menu = renderHook(
+      ({ open }) =>
+        useShortcuts({ close: open ? () => menu.rerender({ open: false }) : null }, 'modal'),
+      { initialProps: { open: true } },
+    );
+    renderHook(() => useShortcuts({ close: closeWindow }));
+
+    press('Escape');
+    expect(closeWindow).not.toHaveBeenCalled();
+
+    press('Escape');
+    expect(closeWindow).toHaveBeenCalledOnce();
+  });
 });

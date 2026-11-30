@@ -46,7 +46,10 @@ export function useShortcuts(handlers: ShortcutHandlers, layer: ShortcutLayer = 
   const modal = layer === 'modal';
   useLayoutEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!modal && activeModalLayers > 0) return;
+      // A key a modal layer already handled is not the page's, also when the
+      // layer closed itself before this listener ran: React applies the
+      // closing between listeners, so `activeModalLayers` may already be 0.
+      if (!modal && (activeModalLayers > 0 || event.defaultPrevented)) return;
       const available = (Object.keys(current.current) as ShortcutAction[]).filter(
         (action) => current.current[action],
       );
