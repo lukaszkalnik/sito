@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { useShortcuts } from './useShortcuts';
 
-function press(key: string, repeat = false): KeyboardEvent {
-  const event = new KeyboardEvent('keydown', { key, repeat, cancelable: true });
+function press(key: string, repeat = false, init: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { key, repeat, cancelable: true, ...init });
   window.dispatchEvent(event);
   return event;
 }
@@ -15,6 +15,26 @@ describe('useShortcuts', () => {
     renderHook(() => useShortcuts({ reject }));
 
     expect(press('Delete').defaultPrevented).toBe(true);
+    expect(reject).toHaveBeenCalledOnce();
+  });
+
+  it('rejects with ⌫ and ⌘⌫ as with Delete', () => {
+    const reject = vi.fn();
+    renderHook(() => useShortcuts({ reject }));
+
+    expect(press('Backspace').defaultPrevented).toBe(true);
+    expect(press('Backspace', false, { metaKey: true }).defaultPrevented).toBe(true);
+    expect(reject).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects once per press, not again while ⌫ is held', () => {
+    const reject = vi.fn();
+    renderHook(() => useShortcuts({ reject }));
+
+    press('Backspace');
+    press('Backspace', true);
+    press('Backspace', true);
+
     expect(reject).toHaveBeenCalledOnce();
   });
 

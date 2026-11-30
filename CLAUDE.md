@@ -139,7 +139,7 @@ Lints enforce part of them, so CI fails on a violation: clippy (`Cargo.toml`, `c
 
 ### Accessibility
 
-- Everything is usable by keyboard: native `<button>`/`<input>` elements, visible focus. Every shortcut is an action in `ui/src/shortcuts/keymap.ts` (one key per action, checked by a test); features bind their handlers with `useShortcuts` and never listen to `keydown` themselves.
+- Everything is usable by keyboard: native `<button>`/`<input>` elements, visible focus. Every shortcut is an action in `ui/src/shortcuts/keymap.ts` (an action may have several keys, the first one shown in labels; no key belongs to two actions, checked by a test); features bind their handlers with `useShortcuts` and never listen to `keydown` themselves.
 - Icon-only controls have an `aria-label` from the translation file.
 
 ### Dependencies

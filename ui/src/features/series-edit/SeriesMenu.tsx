@@ -27,7 +27,7 @@ const NO_SHORTCUTS: Readonly<Partial<Record<EditAction, ShortcutAction>>> = {};
 
 /** The key of `action` as shown in a menu, e.g. `P`. */
 function keyLabel(action: ShortcutAction): string {
-  return KEYMAP[action].key.toUpperCase();
+  return KEYMAP[action][0].key.toUpperCase();
 }
 
 /** Space kept between the menu and the window's edges, in pixels. */

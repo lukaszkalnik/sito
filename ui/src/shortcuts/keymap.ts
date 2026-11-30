@@ -31,30 +31,42 @@ export interface Shortcut {
   modifier: 'none' | 'shift' | 'primary';
 }
 
-/** The key of every action. Keys are unique; a unit test checks it. */
-export const KEYMAP: Readonly<Record<ShortcutAction, Shortcut>> = {
-  previous: { key: 'ArrowLeft', modifier: 'none' },
-  next: { key: 'ArrowRight', modifier: 'none' },
-  close: { key: 'Escape', modifier: 'none' },
-  reject: { key: 'Delete', modifier: 'none' },
-  accept: { key: 'a', modifier: 'none' },
-  undo: { key: 'z', modifier: 'primary' },
-  zoomIn: { key: '+', modifier: 'none' },
-  zoomOut: { key: '-', modifier: 'none' },
-  zoomFit: { key: '0', modifier: 'none' },
-  zoomActual: { key: '1', modifier: 'none' },
-  panLeft: { key: 'ArrowLeft', modifier: 'shift' },
-  panRight: { key: 'ArrowRight', modifier: 'shift' },
-  panUp: { key: 'ArrowUp', modifier: 'shift' },
-  panDown: { key: 'ArrowDown', modifier: 'shift' },
-  refresh: { key: 'F5', modifier: 'none' },
+/** The shortcuts of an action; the first one is the one shown in labels. */
+export type Shortcuts = readonly [Shortcut, ...Shortcut[]];
+
+/**
+ * The shortcuts of every action. No shortcut belongs to two actions; a unit
+ * test checks it.
+ */
+export const KEYMAP: Readonly<Record<ShortcutAction, Shortcuts>> = {
+  previous: [{ key: 'ArrowLeft', modifier: 'none' }],
+  next: [{ key: 'ArrowRight', modifier: 'none' }],
+  close: [{ key: 'Escape', modifier: 'none' }],
+  // ⌫ and ⌘⌫ too: a Mac keyboard sends Delete only with Fn, and ⌘⌫ moves to
+  // the trash in Finder. The viewer has no text field, so ⌫ means nothing else.
+  reject: [
+    { key: 'Delete', modifier: 'none' },
+    { key: 'Backspace', modifier: 'none' },
+    { key: 'Backspace', modifier: 'primary' },
+  ],
+  accept: [{ key: 'a', modifier: 'none' }],
+  undo: [{ key: 'z', modifier: 'primary' }],
+  zoomIn: [{ key: '+', modifier: 'none' }],
+  zoomOut: [{ key: '-', modifier: 'none' }],
+  zoomFit: [{ key: '0', modifier: 'none' }],
+  zoomActual: [{ key: '1', modifier: 'none' }],
+  panLeft: [{ key: 'ArrowLeft', modifier: 'shift' }],
+  panRight: [{ key: 'ArrowRight', modifier: 'shift' }],
+  panUp: [{ key: 'ArrowUp', modifier: 'shift' }],
+  panDown: [{ key: 'ArrowDown', modifier: 'shift' }],
+  refresh: [{ key: 'F5', modifier: 'none' }],
   // The Menu key opens a context menu by itself (a `contextmenu` event).
-  menu: { key: 'F10', modifier: 'shift' },
-  menuUp: { key: 'ArrowUp', modifier: 'none' },
-  menuDown: { key: 'ArrowDown', modifier: 'none' },
+  menu: [{ key: 'F10', modifier: 'shift' }],
+  menuUp: [{ key: 'ArrowUp', modifier: 'none' }],
+  menuDown: [{ key: 'ArrowDown', modifier: 'none' }],
   // „Podziel serię przed tym zdjęciem” and „Wyjmij z serii” (P, W).
-  cutSeries: { key: 'p', modifier: 'none' },
-  removeFromSeries: { key: 'w', modifier: 'none' },
+  cutSeries: [{ key: 'p', modifier: 'none' }],
+  removeFromSeries: [{ key: 'w', modifier: 'none' }],
 };
 
 /**
@@ -76,17 +88,22 @@ export function matches(event: KeyboardEvent, shortcut: Shortcut): boolean {
   return event.key.toLowerCase() === shortcut.key.toLowerCase();
 }
 
-/** The action among `actions` whose shortcut `event` is, if any. */
+/** Whether `event` is one of the shortcuts of `action`. */
+export function isShortcutOf(event: KeyboardEvent, action: ShortcutAction): boolean {
+  return KEYMAP[action].some((shortcut) => matches(event, shortcut));
+}
+
+/** The action among `actions` that `event` is a shortcut of, if any. */
 export function actionOf(
   event: KeyboardEvent,
   actions: readonly ShortcutAction[],
 ): ShortcutAction | undefined {
-  return actions.find((action) => matches(event, KEYMAP[action]));
+  return actions.find((action) => isShortcutOf(event, action));
 }
 
 /**
  * Actions that a held key (auto-repeat) does not repeat: each press does one.
- * Rejecting and undoing move files, so holding Delete must not reject photo
+ * Rejecting and undoing move files, so holding Delete or ⌫ must not reject photo
  * after photo; holding A would toggle the mark on and off; closing twice
  * would fail; each refresh walks the whole folder; a held Shift+F10 would
  * open the menu again and again; a held P or W would cut or take out photo
