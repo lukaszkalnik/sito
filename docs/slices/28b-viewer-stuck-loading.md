@@ -72,3 +72,5 @@ The plan was approved as written: the viewer shows the proposed message (it is n
 ## Tested in the real app (2026-11-30)
 
 By Claude on the user's Mac (debug bundle, computer use): with a photo of the gallery open in the viewer, opening another folder in the main window makes the viewer show „Ten folder nie jest już otwarty w oknie głównym. Wybierz zdjęcie w oknie głównym.”; opening a photo of the new folder shows it in the viewer again. The window title keeps the old photo's name meanwhile.
+
+What this test noticed outside the slice is collected in [slice 64](64-cleanup-from-testing.md).

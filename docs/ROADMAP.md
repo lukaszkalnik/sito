@@ -6,7 +6,7 @@ Every slice has its own file, `docs/slices/NN-name.md`, from the moment it is ad
 
 **Numbers are IDs, not order.** A slice keeps its number forever, like a ticket; a new slice gets the next free number. The order of the table is the order of work: the first slice not done is next. Refer to other slices by number and link.
 
-**Status:** ⬜ not started · 📝 concept drafted or planned · 🚧 in progress · 🧪 ready for testing · ✅ done (tested by the user) · 🚫 rejected (decided not to do it; its file says why)
+**Status:** ⬜ not started · 📝 concept drafted or planned · 🚧 in progress · 🧪 ready for testing · ✅ done (tested in the real app, by Claude or the user) · 🚫 rejected (decided not to do it; its file says why)
 
 **Scale:** galleries have 10,000+ photos per folder. Every slice must stay responsive at that size (no blocking the UI, no rendering or loading everything at once).
 
@@ -63,6 +63,7 @@ Every slice has its own file, `docs/slices/NN-name.md`, from the moment it is ad
 | 61 | [Gap as a number input](slices/61-gap-number-input.md) | ✅ |
 | 62 | [Undo series edits](slices/62-undo-series-edits.md) | ✅ |
 | 59 | [Edit series in the viewer](slices/59-edit-series-in-viewer.md) | ✅ |
+| 64 | [Cleanup from testing on 2026-11-30](slices/64-cleanup-from-testing.md) | 📝 |
 | 22 | [English and German UI](slices/22-english-german-ui.md) | 🧪 |
 | 15 | [Settings: cache location and size](slices/15-settings.md) | 🧪 |
 | 16 | [Show and restore rejected photos](slices/16-show-rejected.md) | ⬜ |

@@ -112,3 +112,5 @@ Take a photo out of a series by mistake, press Ctrl+Z: the photo is back in its 
 ## Tested in the real app (2026-11-30)
 
 By Claude on the user's Mac (debug bundle, a test folder, computer use): a cut, a take-out, „Rozdziel serię” and „Przywróć automatyczne grupowanie” undone one by one newest first with the right toasts, in the viewer (Cmd+Z), from the main window's „Cofnij” while the viewer was open (the strip followed) and after a restart (the cut); an edit, a rejection and another edit mixed, undone newest first (edit, rejection). Pins and the older log entries were unchanged afterwards. Observation: the Mac's ⌫ key does not reject (the shortcut is `Delete`, which a Mac keyboard only sends with Fn); not part of this slice.
+
+What this test noticed outside the slice is collected in [slice 64](64-cleanup-from-testing.md).

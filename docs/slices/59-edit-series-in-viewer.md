@@ -127,3 +127,5 @@ Added after the second review (2026-11-20, the user): „Przywróć automatyczne
 ## Tested in the real app (2026-11-30)
 
 By Claude on the user's Mac (debug bundle, a copy of 14 real photos, computer use): P in the middle of a 5-photo series cuts it (strip, pencil and grid follow, toast with „Cofnij”); W on the middle photo takes it out and shows the next one; W on a 2-photo series does nothing; the menu of a 2-photo series offers only „Rozdziel serię” and „Przywróć automatyczne grupowanie”; „Rozdziel serię” leaves a pinned single (pencil in the bar) whose menu offers only the restore; restoring brings the whole series back and pulses the photos that came back. Observation: of those, the other part of the cut (P4060423, P4060422) did not pulse, since `visibly_changed` matches the restored series to that part; as designed in `changed.rs`, but from the restored photo's strip both appear without a mark. Not tried: light system theme, a narrow viewer window, a gap change with the viewer open.
+
+What this test noticed outside the slice is collected in [slice 64](64-cleanup-from-testing.md).
