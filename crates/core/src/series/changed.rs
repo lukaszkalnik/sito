@@ -52,6 +52,45 @@ pub fn visibly_changed(
         .collect()
 }
 
+/// Positions in `all` (the timeline with its rejected photos, sorted newest
+/// first) of the photos in the series of the photo at position `anchor` with
+/// the pins `after` that were not in its series with the pins `before`, both
+/// for `max_gap`; in timeline order. A photo in no series has a series of
+/// just itself, so an anchor single after lists nothing. Photos marked `true`
+/// in `removed` (same length as `all`) are never listed.
+///
+/// This is what came back into the series of one photo, e.g. into the
+/// viewer's strip after „Przywróć automatyczne grupowanie”, also where
+/// [`visibly_changed`] matches the new series to another part of the old one.
+#[must_use]
+pub fn joined(
+    all: &[Photo],
+    removed: &[bool],
+    max_gap: Duration,
+    before: &Pins,
+    after: &Pins,
+    anchor: usize,
+) -> Vec<usize> {
+    let was = series_of(&group(all, max_gap, before), anchor);
+    let is = series_of(&group(all, max_gap, after), anchor);
+    let mut came: Vec<usize> = is
+        .into_iter()
+        .filter(|position| !was.contains(position))
+        .filter(|&position| !removed.get(position).copied().unwrap_or(true))
+        .collect();
+    came.sort_unstable();
+    came
+}
+
+/// The positions of the series that has `anchor` among `series`, or just
+/// `anchor` when it is in none.
+fn series_of(series: &[Series], anchor: usize) -> Vec<usize> {
+    series
+        .iter()
+        .find(|s| s.members.contains(&anchor))
+        .map_or_else(|| vec![anchor], |s| s.members.clone())
+}
+
 /// For each of `len` positions, the index of the series it is in, if any.
 fn series_index(series: &[Series], len: usize) -> Vec<Option<usize>> {
     let mut index = vec![None; len];
@@ -127,9 +166,17 @@ mod tests {
         before: &Pins,
         after: &Pins,
     ) -> Vec<i64> {
-        visibly_changed(photos, removed, DEFAULT_MAX_GAP, before, after)
-            .into_iter()
-            .map(|position| {
+        seconds(
+            photos,
+            &visibly_changed(photos, removed, DEFAULT_MAX_GAP, before, after),
+        )
+    }
+
+    /// The seconds of the photos at `positions`.
+    fn seconds(photos: &[Photo], positions: &[usize]) -> Vec<i64> {
+        positions
+            .iter()
+            .map(|&position| {
                 photos[position]
                     .path
                     .file_stem()
@@ -138,6 +185,124 @@ mod tests {
                     .unwrap()
             })
             .collect()
+    }
+
+    /// The seconds of the photos that came into the series of the photo at
+    /// `anchor` seconds.
+    fn joined_to(
+        photos: &[Photo],
+        removed: &[bool],
+        before: &Pins,
+        after: &Pins,
+        anchor: i64,
+    ) -> Vec<i64> {
+        let position = photos
+            .iter()
+            .position(|photo| photo.path.as_os_str() == format!("{anchor}.jpg").as_str())
+            .unwrap();
+        let came = joined(photos, removed, DEFAULT_MAX_GAP, before, after, position);
+        seconds(photos, &came)
+    }
+
+    #[test]
+    fn a_restore_lists_the_other_part_of_a_cut_the_photo_came_back_to() {
+        // Newest first: 8, 6, 4, 2, 0. Cut before 4 (8–6 and 4–2–0), 2 taken
+        // out (4–0 and 2 single), the older part 4–0 ungrouped: 8–6 is the
+        // only series left. Restoring 4 brings back the whole series.
+        let photos = photos(&[0, 2, 4, 6, 8]);
+        let none = vec![false; photos.len()];
+        let edited = pins(&[
+            (8, manual(1)),
+            (6, manual(1)),
+            (4, Pin::Single),
+            (2, Pin::Single),
+            (0, Pin::Single),
+        ]);
+
+        assert_eq!(
+            joined_to(&photos, &none, &edited, &Pins::default(), 4),
+            [8, 6, 2, 0]
+        );
+        // Seen from the whole timeline, 8–6 kept its series and is not listed.
+        assert_eq!(changed(&photos, &edited, &Pins::default()), [4, 2, 0]);
+    }
+
+    #[test]
+    fn a_restore_from_the_largest_part_lists_the_other_parts() {
+        // Newest first: 6, 4, 2, 1, 0, cut before 2: 6–4 and 2–1–0.
+        let photos = photos(&[0, 1, 2, 4, 6]);
+        let none = vec![false; photos.len()];
+        let cut = pins(&[
+            (6, manual(1)),
+            (4, manual(1)),
+            (2, manual(2)),
+            (1, manual(2)),
+            (0, manual(2)),
+        ]);
+
+        assert_eq!(joined_to(&photos, &none, &cut, &Pins::default(), 1), [6, 4]);
+        assert_eq!(
+            joined_to(&photos, &none, &cut, &Pins::default(), 6),
+            [2, 1, 0]
+        );
+    }
+
+    #[test]
+    fn nothing_joins_an_unchanged_series() {
+        let photos = photos(&[0, 2, 4]);
+        let none = vec![false; photos.len()];
+
+        assert_eq!(
+            joined_to(&photos, &none, &Pins::default(), &Pins::default(), 2),
+            Vec::<i64>::new()
+        );
+    }
+
+    #[test]
+    fn a_photo_single_before_and_after_joins_nothing() {
+        // 30 is single on its own and stays single after its pin goes.
+        let photos = photos(&[0, 30]);
+        let none = vec![false; photos.len()];
+
+        assert_eq!(
+            joined_to(
+                &photos,
+                &none,
+                &pins(&[(30, Pin::Single)]),
+                &Pins::default(),
+                30
+            ),
+            Vec::<i64>::new()
+        );
+    }
+
+    #[test]
+    fn a_photo_single_after_joins_nothing() {
+        let photos = photos(&[0, 2, 4]);
+        let none = vec![false; photos.len()];
+        let taken_out = pins(&[(4, manual(1)), (2, Pin::Single), (0, manual(1))]);
+
+        assert_eq!(
+            joined_to(&photos, &none, &Pins::default(), &taken_out, 2),
+            Vec::<i64>::new()
+        );
+    }
+
+    #[test]
+    fn a_rejected_photo_never_joins() {
+        let photos = photos(&[0, 2, 4]);
+        let ungrouped = pins(&[(4, Pin::Single), (2, Pin::Single), (0, Pin::Single)]);
+
+        assert_eq!(
+            joined_to(
+                &photos,
+                &[false, true, false],
+                &ungrouped,
+                &Pins::default(),
+                4
+            ),
+            [0]
+        );
     }
 
     #[test]

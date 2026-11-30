@@ -8,7 +8,9 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use sito_core::actions::ActionLog;
 use sito_core::moved::MovedPhoto;
-use sito_core::series::{Edit, EditAction, EditError, EditKind, Pins, plan_edit, visibly_changed};
+use sito_core::series::{
+    Edit, EditAction, EditError, EditKind, Pins, joined, plan_edit, visibly_changed,
+};
 use tauri::{AppHandle, Manager};
 
 use crate::error::{CommandError, off_main_thread};
@@ -70,7 +72,9 @@ pub struct EditedDto {
     /// File name of the photo the edit was about.
     name: String,
     /// Ids of the photos that look different now (see [`visibly_changed`]),
-    /// newest first.
+    /// newest first. After a restore also every photo that came back into
+    /// the edited photo's series (see [`joined`]): the viewer's strip shows
+    /// that series, so all of them came back from its point of view.
     changed: Vec<usize>,
 }
 
@@ -139,9 +143,13 @@ pub(crate) fn edit_in(
         .map_err(|err| log_failed(&err))?;
     let before = scan.pins().clone();
     scan.apply_pins(&changes);
+    let anchor = match &edit {
+        Edit::Restore { photo } => Some(photo.as_path()),
+        Edit::Cut { .. } | Edit::Remove { .. } | Edit::Join { .. } | Edit::Ungroup { .. } => None,
+    };
     Ok(EditedDto {
         name,
-        changed: changed_ids(scan, max_gap, &before),
+        changed: changed_ids(scan, max_gap, &before, anchor),
     })
 }
 
@@ -208,20 +216,27 @@ pub(crate) fn undo_edit(
     Ok(EditUndoneDto {
         edit: action.kind.into(),
         name: file_name(&action.photo),
-        changed: changed_ids(scan, max_gap, &before),
+        changed: changed_ids(scan, max_gap, &before, None),
     })
 }
 
 /// Ids of the photos of `scan` that look different with its pins than with
 /// the pins `before`, with the series for `max_gap`, newest first (see
-/// [`visibly_changed`]).
-fn changed_ids(scan: &Scan, max_gap: Duration, before: &Pins) -> Vec<usize> {
+/// [`visibly_changed`]), together with those that came into the series of
+/// the photo at `anchor`, if given (see [`joined`]).
+fn changed_ids(scan: &Scan, max_gap: Duration, before: &Pins, anchor: Option<&Path>) -> Vec<usize> {
     let (all, removed) = scan.photos_with_removed();
     let ids: HashMap<&Path, usize> = scan
         .photos()
         .map(|(id, photo)| (photo.path.as_path(), id))
         .collect();
-    visibly_changed(&all, &removed, max_gap, before, scan.pins())
+    let mut positions = visibly_changed(&all, &removed, max_gap, before, scan.pins());
+    if let Some(anchor) = anchor.and_then(|path| all.iter().position(|photo| photo.path == path)) {
+        positions.extend(joined(&all, &removed, max_gap, before, scan.pins(), anchor));
+        positions.sort_unstable();
+        positions.dedup();
+    }
+    positions
         .into_iter()
         .filter_map(|position| ids.get(all.get(position)?.path.as_path()).copied())
         .collect()
@@ -381,15 +396,22 @@ mod tests {
             changed(scan, &edited)
         };
 
-        // Taking out lists only the photo taken out, restoring brings back only it.
+        // Taking out lists only the photo taken out. Restoring it brings it
+        // back, and the rest of the series came into its (single) series.
         assert_eq!(edit(&mut scan, EditDto::Remove { photo: older }), [OLDER]);
-        assert_eq!(edit(&mut scan, EditDto::Restore { photo: older }), [OLDER]);
+        assert_eq!(
+            edit(&mut scan, EditDto::Restore { photo: older }),
+            [NEWER, OLDER, COPY]
+        );
         // A cut before the second photo leaves the first one on its own.
         assert_eq!(edit(&mut scan, EditDto::Cut { photo: older }), [NEWER]);
         // Restoring from the single part gives back both parts in one series.
-        assert_eq!(edit(&mut scan, EditDto::Restore { photo: newer }), [NEWER]);
+        assert_eq!(
+            edit(&mut scan, EditDto::Restore { photo: newer }),
+            [NEWER, OLDER, COPY]
+        );
         assert_eq!(grouping(&scan).series.len(), 1);
-        // Restoring from the other part does too.
+        // Restoring from the other part does too; only NEWER came into it.
         edit(&mut scan, EditDto::Cut { photo: older });
         assert_eq!(edit(&mut scan, EditDto::Restore { photo: older }), [NEWER]);
         assert_eq!(
@@ -400,6 +422,38 @@ mod tests {
             edit(&mut scan, EditDto::Restore { photo: newer }),
             [NEWER, OLDER, COPY]
         );
+    }
+
+    #[test]
+    fn a_restore_lists_every_photo_that_came_back_into_the_photos_series() {
+        use crate::reject::tests::gallery;
+        // A series of five: NEWER, OLDER and three copies of OLDER (its time,
+        // after it by name).
+        let dir = gallery();
+        let copies = ["pixel_copy1.jpg", "pixel_copy2.jpg", "pixel_copy3.jpg"];
+        for copy in copies {
+            std::fs::copy(dir.path().join(OLDER), dir.path().join(copy)).unwrap();
+        }
+        let mut scan = Scan::new(1, build_timeline(dir.path(), |_| {}).unwrap());
+        let log = ActionLog::open_in_memory().unwrap();
+        let [first, second] = [copies[0], copies[1]].map(|name| id_of(&scan, name));
+        let edit = |scan: &mut Scan, edit| {
+            let edited = edit_in(scan, &log, edit, DEFAULT_MAX_GAP).unwrap();
+            changed(scan, &edited)
+        };
+        // Cut before the first copy, take out the second, ungroup the rest
+        // of that part: only NEWER and OLDER are left in a series.
+        edit(&mut scan, EditDto::Cut { photo: first });
+        edit(&mut scan, EditDto::Remove { photo: second });
+        edit(&mut scan, EditDto::Ungroup { photo: first });
+        assert_eq!(grouping(&scan).series.len(), 1);
+
+        let restored = edit(&mut scan, EditDto::Restore { photo: first });
+
+        // NEWER and OLDER kept their series, but came back into the first
+        // copy's, which the viewer's strip shows.
+        assert_eq!(grouping(&scan).series.len(), 1);
+        assert_eq!(restored, [NEWER, OLDER, copies[0], copies[1], copies[2]]);
     }
 
     #[test]

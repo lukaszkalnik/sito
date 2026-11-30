@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 pub use arrangement::{Arrangement, SeriesRange};
-pub use changed::visibly_changed;
+pub use changed::{joined, visibly_changed};
 pub use edit::{Edit, EditError, EditKind, plan_edit};
 pub use edit_log::EditAction;
 pub(crate) use edit_log::edit_kind_of;
