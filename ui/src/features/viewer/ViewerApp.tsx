@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import { useAcceptedIds } from '../accept/useAcceptedIds';
 import { useToggleAccept } from '../accept/useToggleAccept';
-import { rejectErrorCode, rejectPhoto, type Undone } from '../reject/api';
+import { rejectErrorCode, rejectPhoto, type Rejected, type Undone } from '../reject/api';
 import type { RejectDestination } from '../reject/destination';
 import { useRejectDestination } from '../reject/useRejectDestination';
 import { refreshFolder } from '../scan/api';
@@ -29,12 +30,6 @@ import { useViewerPhoto } from './useViewerPhoto';
 
 /** Photo id meaning "no photo left to show". */
 const NO_PHOTO = -1;
-
-/** Translation keys of the toast after rejecting, per destination. */
-const DONE_KEYS: Readonly<Record<RejectDestination, string>> = {
-  folder: 'reject.done',
-  trash: 'reject.doneTrash',
-};
 
 type UndoControls = ReturnType<typeof useUndo>;
 
@@ -62,6 +57,13 @@ interface ReadyViewerProps {
   onPulse: (ids: readonly number[]) => void;
 }
 
+/** The toast's text after rejecting: the photo and where it actually went. */
+function rejectedText(t: TFunction, { name, to }: Rejected): string {
+  return to.kind === 'folder'
+    ? t('reject.done', { name, folder: to.folder })
+    : t('reject.doneTrash', { name });
+}
+
 /** The translation key of the message for a failed rejection. */
 function rejectErrorKey(error: unknown): string {
   const code = rejectErrorCode(error);
@@ -85,7 +87,7 @@ function useReject({ photo, onShowId, undo }: ReadyViewerProps, destination: Rej
     try {
       const rejected = await rejectPhoto(photo.entry.id, destination);
       onShowId(photo.afterReject ?? NO_PHOTO);
-      showToast({ text: t(DONE_KEYS[destination], { name: rejected.name }), kind: 'undoable' });
+      showToast({ text: rejectedText(t, rejected), kind: 'undoable' });
     } catch (error) {
       showToast({ text: t(rejectErrorKey(error)), kind: 'error' });
     } finally {

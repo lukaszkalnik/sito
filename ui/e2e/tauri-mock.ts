@@ -105,6 +105,11 @@ export interface TauriMock {
   /** The language `get_language` returns. Default: Polish (`pl-PL`), following the system. */
   language?: { language: 'pl' | 'en' | 'de'; locale: string; choice: string };
   /**
+   * The rejected folder already in the gallery, which `reject_photo` reports
+   * rejections into. Default: none, so a new one is named in the `language`.
+   */
+  rejectedFolder?: string;
+  /**
    * The cache settings: `get_cache_settings` returns `settings` (default:
    * Windows, the default folder, 500 MB), `measure_cache` the `size` in bytes,
    * and `move_cache` streams `moveProgress`, `stepMs` apart, then resolves.
@@ -414,9 +419,13 @@ export async function mockTauri(page: Page, mock: TauriMock): Promise<void> {
             const id = args.id as number;
             rejected.push(id);
             history.push({ kind: 'reject', id });
-            if (args.destination === 'trash') trashed.add(id);
+            const toTrash = args.destination === 'trash';
+            if (toTrash) trashed.add(id);
             emit('timeline-changed');
-            return { name: nameOf(id) };
+            const newFolder = { pl: 'Odrzucone', en: 'Rejected', de: 'Abgelehnt' } as const;
+            const folder = m.rejectedFolder ?? newFolder[m.language?.language ?? 'pl'];
+            const to = toTrash ? { kind: 'trash' } : { kind: 'folder', folder };
+            return { name: nameOf(id), to };
           }
           case 'undo': {
             const index = undoableIndex();

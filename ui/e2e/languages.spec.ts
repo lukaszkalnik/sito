@@ -143,6 +143,21 @@ for (const texts of LANGUAGES) {
   });
 }
 
+test('names the rejected folder the photo went to, also another language’s', async ({ page }) => {
+  await servePixels(page);
+  await mockTauri(page, {
+    ...BASE,
+    rejectedFolder: 'Rejected',
+    viewerRequest: { id: 1, scanId: 5, mode: 'series', gap: 10 },
+  });
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto('/?window=viewer');
+
+  await page.getByRole('button', { name: 'Odrzuć', exact: true }).click();
+
+  await expect(page.getByTestId('toast')).toContainText('IMG_00029.jpg → Rejected');
+});
+
 test('follows a language change in an open window', async ({ page }) => {
   await mockTauri(page, BASE);
   await page.goto('/');

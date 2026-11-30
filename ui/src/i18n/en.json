@@ -96,7 +96,7 @@
   "reject": {
     "button": "Reject",
     "hint": "Move the photo into the “Rejected” subfolder (Delete)",
-    "done": "{{name}} → Rejected",
+    "done": "{{name}} → {{folder}}",
     "failed": "The photo could not be rejected.",
     "photoMissing": "This photo is no longer in the open folder – it was moved, renamed or deleted.",
     "hintTrash": "Move the photo to the Recycle Bin (Delete)",

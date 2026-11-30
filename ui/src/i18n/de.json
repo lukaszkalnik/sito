@@ -96,7 +96,7 @@
   "reject": {
     "button": "Ablehnen",
     "hint": "Foto in den Unterordner „Abgelehnt“ verschieben (Entf)",
-    "done": "{{name}} → Abgelehnt",
+    "done": "{{name}} → {{folder}}",
     "failed": "Das Foto konnte nicht abgelehnt werden.",
     "photoMissing": "Dieses Foto ist nicht mehr im geöffneten Ordner – es wurde verschoben, umbenannt oder gelöscht.",
     "hintTrash": "Foto in den Papierkorb verschieben (Entf)",

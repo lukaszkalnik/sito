@@ -260,7 +260,10 @@ describe('editing series in the viewer', () => {
   });
 
   it('keeps the viewer keys out while the menu is open', async () => {
-    vi.mocked(rejectPhoto).mockResolvedValue({ name: 'IMG_2.jpg' });
+    vi.mocked(rejectPhoto).mockResolvedValue({
+      name: 'IMG_2.jpg',
+      to: { kind: 'folder', folder: 'Odrzucone' },
+    });
     await openOn(2);
     await userEvent.click(editButton());
 

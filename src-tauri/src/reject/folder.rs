@@ -12,14 +12,16 @@ use super::{log_failed, move_failed};
 use crate::error::CommandError;
 
 /// Moves the photo at `path` and its other files into its folder's rejected
-/// folder (a new one is named `new_dir`), logging the move first. A folder
-/// created for it is added to `created_dirs`.
+/// folder (a new one is named `new_dir`), logging the move first, and returns
+/// the name of the rejected folder it went into (as it is on disk, which may
+/// be another language's or letter case than `new_dir`). A folder created for
+/// it is added to `created_dirs`.
 pub(super) fn reject(
     log: &ActionLog,
     path: &Path,
     new_dir: RejectedDirName,
     created_dirs: &mut HashSet<PathBuf>,
-) -> Result<(), CommandError> {
+) -> Result<String, CommandError> {
     let rejected = reject::prepare(path, new_dir).map_err(move_failed)?;
     // Logged before the move, so a crash in between never leaves an untracked
     // move; undo skips an entry whose photo never arrived.
@@ -35,12 +37,11 @@ pub(super) fn reject(
         }
         return Err(move_failed(err));
     }
-    if rejected.created_dir
-        && let Some(dir) = rejected.path.parent()
-    {
+    let dir = rejected.path.parent().unwrap_or(Path::new(""));
+    if rejected.created_dir {
         created_dirs.insert(dir.to_path_buf());
     }
-    Ok(())
+    Ok(super::file_name(dir))
 }
 
 /// Moves the photo at `to` in a rejected folder back to `from`, or under a free

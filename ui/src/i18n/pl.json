@@ -102,7 +102,7 @@
   "reject": {
     "button": "Odrzuć",
     "hint": "Przenieś zdjęcie do podfolderu „Odrzucone” (Delete)",
-    "done": "{{name}} → Odrzucone",
+    "done": "{{name}} → {{folder}}",
     "failed": "Nie udało się odrzucić zdjęcia.",
     "photoMissing": "Tego zdjęcia nie ma już w otwartym folderze – zostało przeniesione, zmieniło nazwę lub usunięto je.",
     "hintTrash": "Przenieś zdjęcie do kosza (Delete)",

@@ -117,6 +117,18 @@ impl Destination {
 pub struct RejectedDto {
     /// File name of the photo.
     name: String,
+    /// Where the photo went.
+    to: RejectedToDto,
+}
+
+/// Where a rejected photo went.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum RejectedToDto {
+    /// The rejected subfolder of the photo's folder, named as it is on disk.
+    Folder { folder: String },
+    /// The system trash.
+    Trash,
 }
 
 /// The rejected photo "Cofnij" brought back.
@@ -184,15 +196,19 @@ pub(crate) fn reject_in(
         return Err(CommandError::PhotoMissing);
     }
 
-    match target {
-        RejectTarget::Folder(new_dir) => {
-            folder::reject(log, &path, new_dir, &mut actions.created_dirs)?;
+    let to = match target {
+        RejectTarget::Folder(new_dir) => RejectedToDto::Folder {
+            folder: folder::reject(log, &path, new_dir, &mut actions.created_dirs)?,
+        },
+        RejectTarget::Trash => {
+            trash::reject(log, actions.bin.as_ref(), &path)?;
+            RejectedToDto::Trash
         }
-        RejectTarget::Trash => trash::reject(log, actions.bin.as_ref(), &path)?,
-    }
+    };
     scan.remove(id);
     Ok(RejectedDto {
         name: file_name(&path),
+        to,
     })
 }
 
@@ -390,6 +406,12 @@ pub(crate) mod tests {
         let rejected = reject_in(&mut scan, &mut actions, id, FOLDER).unwrap();
 
         assert_eq!(rejected.name, NEWER);
+        assert_eq!(
+            rejected.to,
+            RejectedToDto::Folder {
+                folder: "Odrzucone".into()
+            }
+        );
         assert!(!dir.path().join(NEWER).exists());
         assert!(dir.path().join("Odrzucone").join(NEWER).exists());
         assert!(scan.photo(id).is_none());
@@ -509,10 +531,17 @@ pub(crate) mod tests {
     fn results_serialize_as_camel_case() {
         assert_eq!(
             serde_json::to_value(RejectedDto {
-                name: "IMG_1.jpg".into()
+                name: "IMG_1.jpg".into(),
+                to: RejectedToDto::Folder {
+                    folder: "Rejected".into()
+                },
             })
             .unwrap(),
-            json!({ "name": "IMG_1.jpg" })
+            json!({ "name": "IMG_1.jpg", "to": { "kind": "folder", "folder": "Rejected" } })
+        );
+        assert_eq!(
+            serde_json::to_value(RejectedToDto::Trash).unwrap(),
+            json!({ "kind": "trash" })
         );
         assert_eq!(
             serde_json::to_value(RestoredDto {
@@ -566,6 +595,7 @@ pub(crate) mod tests {
         let rejected = reject_in(&mut scan, &mut actions, id, RejectTarget::Trash).unwrap();
 
         assert_eq!(rejected.name, NEWER);
+        assert_eq!(rejected.to, RejectedToDto::Trash);
         assert!(!dir.path().join(NEWER).exists());
         assert!(bin.path().join(NEWER).exists());
         assert!(!dir.path().join("Odrzucone").exists());
@@ -694,8 +724,15 @@ pub(crate) mod tests {
         let english = RejectTarget::Folder(RejectedDirName::REJECTED);
 
         reject_in(&mut scan, &mut actions, older, FOLDER).unwrap();
-        reject_in(&mut scan, &mut actions, newer, english).unwrap();
+        let rejected = reject_in(&mut scan, &mut actions, newer, english).unwrap();
 
+        // Named as the folder it went into, not as the language would name it.
+        assert_eq!(
+            rejected.to,
+            RejectedToDto::Folder {
+                folder: "Odrzucone".into()
+            }
+        );
         assert!(dir.path().join("Odrzucone").join(OLDER).exists());
         assert!(dir.path().join("Odrzucone").join(NEWER).exists());
         assert!(!dir.path().join("Rejected").exists());
@@ -703,6 +740,26 @@ pub(crate) mod tests {
         assert_eq!(undo_in(&mut scan, &actions).unwrap().unwrap().name, OLDER);
         assert!(dir.path().join(OLDER).exists() && dir.path().join(NEWER).exists());
         // Created by this session and empty again: removed.
+        assert!(!dir.path().join("Odrzucone").exists());
+    }
+
+    #[test]
+    fn a_rejection_into_another_languages_folder_names_that_folder() {
+        let dir = gallery();
+        fs::create_dir(dir.path().join("Rejected")).unwrap();
+        let mut scan = scan(dir.path());
+        let mut actions = started(&dir.path().join("sito.db"));
+        let id = id_of(&scan, NEWER);
+
+        let rejected = reject_in(&mut scan, &mut actions, id, FOLDER).unwrap();
+
+        assert_eq!(
+            rejected.to,
+            RejectedToDto::Folder {
+                folder: "Rejected".into()
+            }
+        );
+        assert!(dir.path().join("Rejected").join(NEWER).exists());
         assert!(!dir.path().join("Odrzucone").exists());
     }
 

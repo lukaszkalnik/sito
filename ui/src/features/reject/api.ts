@@ -3,9 +3,17 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
 import type { RejectDestination } from './destination';
 
+/**
+ * Where a rejected photo went: the rejected subfolder of its folder, named as
+ * it is on disk, or the system trash. Mirrors `RejectedToDto`.
+ */
+export type RejectedTo =
+  { readonly kind: 'folder'; readonly folder: string } | { readonly kind: 'trash' };
+
 /** A rejected photo. Mirrors `RejectedDto`. */
 export interface Rejected {
-  name: string;
+  readonly name: string;
+  readonly to: RejectedTo;
 }
 
 /**
@@ -57,9 +65,22 @@ export type RejectErrorCode = (typeof REJECT_ERROR_CODES)[number];
 
 const TIMELINE_CHANGED = 'timeline-changed';
 
-/** Moves photo `id` into the "Odrzucone" subfolder of its folder or into the system trash. */
+/** Moves photo `id` into the rejected subfolder of its folder or into the system trash. */
 export async function rejectPhoto(id: number, destination: RejectDestination): Promise<Rejected> {
-  return invoke<Rejected>('reject_photo', { id, destination });
+  return parseRejected(await invoke<unknown>('reject_photo', { id, destination }));
+}
+
+/** Reads the answer of `reject_photo`; throws on one that is not a `RejectedDto`. */
+export function parseRejected(value: unknown): Rejected {
+  const rejected = value as { name?: unknown; to?: { kind?: unknown; folder?: unknown } } | null;
+  const name = rejected?.name;
+  const to = rejected?.to;
+  if (typeof name !== 'string') throw new Error('reject_photo returned no name');
+  if (to?.kind === 'trash') return { name, to: { kind: 'trash' } };
+  if (to?.kind === 'folder' && typeof to.folder === 'string') {
+    return { name, to: { kind: 'folder', folder: to.folder } };
+  }
+  throw new Error('reject_photo returned an unknown destination');
 }
 
 /**

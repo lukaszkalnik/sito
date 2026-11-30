@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { undo, undoState } from './api';
+import { parseRejected, undo, undoState } from './api';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
@@ -66,5 +66,30 @@ describe('undo', () => {
     vi.mocked(invoke).mockResolvedValue(answer);
 
     await expect(undo(10)).rejects.toThrow();
+  });
+});
+
+describe('parseRejected', () => {
+  it('reads a photo rejected into a folder, named as it is on disk', () => {
+    expect(
+      parseRejected({ name: 'IMG_1.jpg', to: { kind: 'folder', folder: 'Rejected' } }),
+    ).toEqual({ name: 'IMG_1.jpg', to: { kind: 'folder', folder: 'Rejected' } });
+  });
+
+  it('reads a photo rejected into the trash', () => {
+    expect(parseRejected({ name: 'IMG_1.jpg', to: { kind: 'trash' } })).toEqual({
+      name: 'IMG_1.jpg',
+      to: { kind: 'trash' },
+    });
+  });
+
+  it.each([
+    null,
+    { name: 'IMG_1.jpg' },
+    { name: 'IMG_1.jpg', to: { kind: 'folder' } },
+    { name: 'IMG_1.jpg', to: { kind: 'somewhere' } },
+    { to: { kind: 'trash' } },
+  ])('refuses an answer that is not a rejected photo (%o)', (answer) => {
+    expect(() => parseRejected(answer)).toThrow();
   });
 });

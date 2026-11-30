@@ -98,7 +98,10 @@ describe('ViewerApp', () => {
     vi.mocked(getViewerPhoto).mockImplementation((request) =>
       Promise.resolve(page(request.id, request.id === 3 ? 4 : null)),
     );
-    vi.mocked(rejectPhoto).mockResolvedValue({ name: 'IMG_3.jpg' });
+    vi.mocked(rejectPhoto).mockResolvedValue({
+      name: 'IMG_3.jpg',
+      to: { kind: 'folder', folder: 'Odrzucone' },
+    });
     render(<ViewerApp />);
     await screen.findByText('IMG_3.jpg', { selector: '.viewer-name' });
 
@@ -216,7 +219,10 @@ describe('ViewerApp', () => {
     vi.mocked(getViewerPhoto).mockImplementation((request) =>
       Promise.resolve(page(request.id, request.id === 3 ? 4 : null)),
     );
-    vi.mocked(rejectPhoto).mockResolvedValue({ name: 'IMG_3.jpg' });
+    vi.mocked(rejectPhoto).mockResolvedValue({
+      name: 'IMG_3.jpg',
+      to: { kind: 'folder', folder: 'Odrzucone' },
+    });
     render(<ViewerApp />);
     await screen.findByText('IMG_3.jpg', { selector: '.viewer-name' });
 
@@ -226,9 +232,28 @@ describe('ViewerApp', () => {
     expect(await screen.findByText('IMG_4.jpg', { selector: '.viewer-name' })).toBeInTheDocument();
   });
 
+  it('names the folder the photo went to, also another language’s', async () => {
+    vi.mocked(getViewerPhoto).mockImplementation((request) =>
+      Promise.resolve(page(request.id, request.id === 3 ? 4 : null)),
+    );
+    vi.mocked(rejectPhoto).mockResolvedValue({
+      name: 'IMG_3.jpg',
+      to: { kind: 'folder', folder: 'Rejected' },
+    });
+    render(<ViewerApp />);
+    await screen.findByText('IMG_3.jpg', { selector: '.viewer-name' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Odrzuć' }));
+
+    expect(await screen.findByText('IMG_3.jpg → Rejected')).toBeInTheDocument();
+  });
+
   it('says so once no photo is left', async () => {
     vi.mocked(getViewerPhoto).mockResolvedValue(page(3, null));
-    vi.mocked(rejectPhoto).mockResolvedValue({ name: 'IMG_3.jpg' });
+    vi.mocked(rejectPhoto).mockResolvedValue({
+      name: 'IMG_3.jpg',
+      to: { kind: 'folder', folder: 'Odrzucone' },
+    });
     render(<ViewerApp />);
     await screen.findByText('IMG_3.jpg', { selector: '.viewer-name' });
 
@@ -243,7 +268,7 @@ describe('ViewerApp', () => {
     vi.mocked(getViewerPhoto).mockImplementation((request) =>
       Promise.resolve(page(request.id, request.id === 3 ? 4 : null)),
     );
-    vi.mocked(rejectPhoto).mockResolvedValue({ name: 'IMG_3.jpg' });
+    vi.mocked(rejectPhoto).mockResolvedValue({ name: 'IMG_3.jpg', to: { kind: 'trash' } });
     render(<ViewerApp />);
     await screen.findByText('IMG_3.jpg', { selector: '.viewer-name' });
 
@@ -298,7 +323,9 @@ describe('ViewerApp', () => {
     vi.mocked(getViewerPhoto).mockImplementation((request) =>
       Promise.resolve(page(request.id, request.id + 1)),
     );
-    vi.mocked(rejectPhoto).mockImplementation((id) => Promise.resolve({ name: `IMG_${id}.jpg` }));
+    vi.mocked(rejectPhoto).mockImplementation((id) =>
+      Promise.resolve({ name: `IMG_${id}.jpg`, to: { kind: 'trash' } }),
+    );
     render(<ViewerApp />);
     await screen.findByText('IMG_3.jpg', { selector: '.viewer-name' });
 
