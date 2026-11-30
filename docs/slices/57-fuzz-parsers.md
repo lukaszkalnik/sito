@@ -1,5 +1,6 @@
 ---
 status: ✅ done
+release: v0.16.0
 ---
 
 # Slice 57 – Fuzz the file parsers

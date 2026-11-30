@@ -1,5 +1,6 @@
 ---
 status: 🧪 ready for testing
+release: v0.16.0
 ---
 
 # Slice 54 – Formatted release notes in „Co nowego?”

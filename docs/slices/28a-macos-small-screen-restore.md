@@ -1,5 +1,6 @@
 ---
 status: ✅ done
+release: v0.16.0
 ---
 
 # Slice 28a – Window places on small Mac screens

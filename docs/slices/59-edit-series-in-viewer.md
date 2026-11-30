@@ -1,5 +1,6 @@
 ---
 status: ✅ done
+release: v0.16.0
 ---
 
 # Slice 59 – Edit series in the viewer

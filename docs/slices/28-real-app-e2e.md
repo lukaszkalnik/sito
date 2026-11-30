@@ -1,5 +1,6 @@
 ---
 status: ✅ done
+release: v0.16.0
 ---
 
 # Slice 28 – End-to-end tests of the real app

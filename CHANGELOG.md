@@ -2,6 +2,33 @@
 
 What changed in each release of Sito, from the user's point of view. The section of a version is published as its GitHub release notes.
 
+## v0.16.0 – 2026-11-30
+
+### New
+
+- **Sito speaks English and German.** Besides Polish, the whole app (both windows, menus, dialogs, the installer) is available in English and German, with each language's dates, numbers and plural forms. Sito follows the system language; „Ustawienia → Język” / “Settings → Language” chooses another one, and both windows switch at once without a restart. The folder for rejected photos is named in the chosen language („Odrzucone”, “Rejected”, „Abgelehnt“), and photos rejected under one language stay rejected after switching. ([slice 22](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/22-english-german-ui.md))
+- **Fix series by hand.** Right-click a photo in the grid to split a series before it, take it out of its series, add it to the previous or next series, ungroup a whole series, or give it back to automatic grouping. Edited series stay as you left them whatever the gap, survive rescans, and are marked with a pencil. ([slice 14](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/14-edit-series.md))
+- **Edit series in the viewer too**, from its bar, the photo or the series strip, with keys, while you look at the shots closely; the strip and the grid follow. ([slice 59](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/59-edit-series-in-viewer.md))
+- **Undo series edits** with „Cofnij” / Ctrl+Z, newest first and mixed with rejections, also after a restart. ([slice 62](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/62-undo-series-edits.md))
+- **Cache settings** („Ustawienia → Pamięć podręczna…”): how much space thumbnails may take, how much the cache uses now, and emptying the thumbnails or the photo data. On Windows the cache can be moved off the system drive (for example from C: to D:), and its folder is shown in Explorer or Finder. ([slice 15](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/15-settings.md))
+- **„Odśwież” (F5)** reads the open folder again for photos added, moved, renamed or deleted outside Sito, while the grid stays usable. When the viewer's photo is gone from disk, the viewer says so and offers a refresh instead of a load error. Photos moved or renamed outside Sito keep their accepted mark and are not read again in full. ([slice 38](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/38-files-changed-outside.md))
+
+### Improved
+
+- **„Cofnij” undoes only rejections and series edits.** Accepting and un-accepting a photo is taken back with its own button (or A), so Ctrl+Z goes straight to the last rejected photo. ([slice 43](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/43-undo-rejections-only.md))
+- **„Co nowego?” shows the release notes formatted**, with headings, lists and bold text, instead of raw Markdown. ([slice 54](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/54-release-notes-markdown.md))
+- **On macOS, the update notice has a „Pobierz” button** that opens the new version's release page in the browser. ([slice 41a](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/41a-release-page-link.md))
+- **The series gap is a number field** („Odstęp w serii”): type the seconds directly, or step them with − / + or the arrow keys. ([slice 61](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/61-gap-number-input.md))
+- **Both window bars fit small screens** such as a MacBook's: shorter controls, folder paths cut in the middle so their end stays readable (the full path in a tooltip), the viewer's photo details on two lines, and icon-only buttons in narrow windows. ([slice 48](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/48-compact-toolbar.md), [slice 55](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/55-viewer-toolbar.md))
+- **Safer file handling:** moving a photo can never replace another file, not even in a race with another program, and undoing a rejection whose name is taken meanwhile restores the photo under a free name. Photo files are read with size limits, and the file readers were tested against millions of malformed files. ([slice 56](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/56-security-hardening.md), [slice 57](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/57-fuzz-parsers.md), [slice 38](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/38-files-changed-outside.md))
+
+### Fixed
+
+- The viewer could stay on „Wczytywanie zdjęcia…” for good when a folder was opened twice in quick succession. When the main window opens another folder, the viewer now says its folder is no longer open. ([slice 28b](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/28b-viewer-stuck-loading.md))
+- On a Mac screen smaller than 1280 × 800, the main window filled the screen after a restart instead of coming back at its remembered size and place. ([slice 28a](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/28a-macos-small-screen-restore.md))
+- A damaged JPEG claiming a huge picture size could take half a minute and hundreds of MB to make its thumbnail; such files are now refused right away. ([slice 57](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/57-fuzz-parsers.md))
+- Pressing Escape to close a menu in the viewer no longer closes the viewer too. ([slice 59](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/59-edit-series-in-viewer.md))
+
 ## v0.15.1 – 2026-11-08
 
 ### Fixed

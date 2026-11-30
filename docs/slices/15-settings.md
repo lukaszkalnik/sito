@@ -1,5 +1,6 @@
 ---
 status: 🧪 testing
+release: v0.16.0
 ---
 
 # Slice 15 – Settings: cache location and size
