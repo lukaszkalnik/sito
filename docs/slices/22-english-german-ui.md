@@ -108,3 +108,7 @@ One commit per step, each with its tests and checks green.
 ## Fixes from review
 
 - German „Zaakceptuj” is „Akzeptieren“ (was „Annehmen“), with „akzeptiert“ in the badge, hint and toasts, at the user's request (2026-11-21). The viewer bar is now checked in English and German both before and after accepting; „Akzeptieren“ leaves the details 300 px at 825 px.
+
+## Tested in the real app (2026-11-30)
+
+By Claude on the user's Mac (debug bundle, macOS set to German, computer use): with „Język systemu” both windows, the menus („Einstellungen → Sprache”, „Nach Updates suchen…”), the update notice and „Was ist neu?” are German; switching to English and to Polish in the menu changes the main window and the open viewer at once (dates „Montag, 6. April 2015” / „Monday, 6 April 2015” / „poniedziałek, 6 kwietnia 2015”, numbers „34.296” / „34,296” / „34 296”, plurals „2 photos”, „5 zdjęć”, „1 seria”, „4 serie”); the choice survives a restart. Rejecting under English created `Rejected`; after switching to Polish and refreshing, the photo stayed hidden and the next rejection went into the same `Rejected` folder; „Cofnij” brought both back. Observations: the toast of that second rejection says „→ Odrzucone” although the file is in `Rejected` (the message names the current language's folder, as planned, but here it names the wrong folder); macOS's own menu items (About, Hide, Quit, File, Edit, View, Window, Help) stay English, as noted for [slice 23](23-macos-polish.md). Not tried: the installers, the bar at 900 px and the viewer at 824 px in German.

@@ -147,3 +147,7 @@ Done as planned, with these differences:
 2. Manual Release workflow run: `.sig` in the artifact, smoke test green.
 3. Manual test on Windows ([Releasing](../RELEASING.md#testing-an-update-locally)): notice → „Co nowego?” → install without UAC/SmartScreen → restart; offline start shows nothing; menu check says „Masz najnowszą wersję”.
 4. CHANGELOG of the first release with the updater: say that from this version on updates arrive in the app, and that this one is installed by hand once more.
+
+## Tested in the real app (2026-11-30)
+
+By Claude on the user's Mac with a debug bundle against a local `latest.json` (computer use): the notice at start offers 99.0.0 with „Pobierz” (macOS), „Co nowego?” and „Nie teraz”; „Nie teraz” hides it; „Pomoc → Sprawdź aktualizacje…” shows the notice again, „Masz najnowszą wersję (0.15.1).” for an older manifest and „Nie udało się sprawdzić aktualizacji. Brak połączenia z GitHubem.” with the server down; a start with the server down shows nothing. The one-click Windows install is still untested.

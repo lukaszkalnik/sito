@@ -23,3 +23,7 @@ Type a gap, step it with − and + or the arrow keys, type something out of rang
 ## Fixes from testing
 
 - Debounce typing (asked for by the user on 2026-11-20): typing „25” regrouped at 2 first. A typed value now applies after a 300 ms pause (`TYPING_PAUSE_MS` in `GapInput.tsx`); − and + and leaving the field apply at once and drop a typed value still waiting. Any change of the gap ends the typing, so text dropped by − or + never comes back.
+
+## Tested in the real app (2026-11-30)
+
+By Claude on the user's Mac (debug bundle, a test folder, computer use): typing 25 regroups after the pause, ↑ gives 26, two „−” give 24, 90 and leaving the field gives 60, 0 gives 1 (and disables „−”), an empty field restores the gap. All pass.

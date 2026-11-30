@@ -120,3 +120,7 @@ Still to test on the user's Windows machine:
 3. Fallback: close Sito, rename the `Sito-cache` folder (or unplug the drive), start Sito: the notice „Folder pamięci podręcznej … jest niedostępny – Sito używa folderu domyślnego.” appears; rename it back and restart: the chosen folder is used again.
 4. „Przywróć domyślny” moves the cache back to C:, and the `Sito-cache` folder on D: is gone.
 5. The rest of the dialog: the limit (e.g. 100 MB cleans the thumbnails down at once), „Wyczyść miniatury”, „Wyczyść dane zdjęć” (disabled during the EXIF pass), the network-drive warning if a network share is at hand, and the German texts.
+
+## Tested in the real app (2026-11-30)
+
+By Claude on the user's Mac (debug bundle, computer use): „Ustawienia → Pamięć podręczna…” opens the dialog without a location choice, with the thumbnail limit (500 MB), the usage („Miniatury: 37 MB · Dane zdjęć: 38 MB”), both clear buttons and the cache folder; „Pokaż w Finderze” opens it in Finder; a limit of 40 is raised to 50 on leaving the field (500 restored afterwards). The clear buttons were not pressed (they would empty the user's real cache). The Windows steps above are still open.

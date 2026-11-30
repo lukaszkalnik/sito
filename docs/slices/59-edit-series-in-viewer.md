@@ -119,3 +119,11 @@ Added after the second review (2026-11-20, the user): „Przywróć automatyczne
 - [Slice 62](62-undo-series-edits.md) makes edits undoable; done first.
 - [Slice 63](63-series-of-one.md) decides whether a series of one is shown as a series; if it stays one, the viewer may offer „Rozdziel serię” on it then.
 - [Slice 60](60-select-and-drag-photos.md) (selection, drag & drop) stays a grid feature; it can reuse `useEditSeries` for its edits and toasts. Keys taken here: P, W.
+
+## Fixes from testing
+
+- **Escape with the menu open closed the viewer** (found by Claude in the real app on 2026-11-30, both for the bar's menu and the context menu). The menu's key listener, mounted before the viewer's, closed the menu; React applied that between the two listeners (a microtask checkpoint, which events dispatched by tests do not have), so the modal layer was already gone when the viewer's listener saw the same Escape. `useShortcuts` now leaves a key that a handler has already claimed (`defaultPrevented`) to nobody else; regression test in `useShortcuts.test.ts`. Verified in the real app: Escape closes only the menu, the next Escape the viewer.
+
+## Tested in the real app (2026-11-30)
+
+By Claude on the user's Mac (debug bundle, a copy of 14 real photos, computer use): P in the middle of a 5-photo series cuts it (strip, pencil and grid follow, toast with „Cofnij”); W on the middle photo takes it out and shows the next one; W on a 2-photo series does nothing; the menu of a 2-photo series offers only „Rozdziel serię” and „Przywróć automatyczne grupowanie”; „Rozdziel serię” leaves a pinned single (pencil in the bar) whose menu offers only the restore; restoring brings the whole series back and pulses the photos that came back. Observation: of those, the other part of the cut (P4060423, P4060422) did not pulse, since `visibly_changed` matches the restored series to that part; as designed in `changed.rs`, but from the restored photo's strip both appear without a mark. Not tried: light system theme, a narrow viewer window, a gap change with the viewer open.

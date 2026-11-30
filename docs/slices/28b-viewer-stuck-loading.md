@@ -68,3 +68,7 @@ The plan was approved as written: the viewer shows the proposed message (it is n
     - restart spec, once: the main window came back at x 20, y 40 instead of x 0, y 112;
     - scan spec, twice: „the tile of canon_12-00-06.jpg is not shown”, while the screenshot shows the tile with its thumbnail (WebKitWebDriver's visibility check).
 - **These three Linux flakes** (lost tile click, restart window place, tile visibility) are new and not part of this slice: [slice 28c](28c-linux-e2e-flakes.md).
+
+## Tested in the real app (2026-11-30)
+
+By Claude on the user's Mac (debug bundle, computer use): with a photo of the gallery open in the viewer, opening another folder in the main window makes the viewer show „Ten folder nie jest już otwarty w oknie głównym. Wybierz zdjęcie w oknie głównym.”; opening a photo of the new folder shows it in the viewer again. The window title keeps the old photo's name meanwhile.

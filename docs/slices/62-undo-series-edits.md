@@ -108,3 +108,7 @@ Take a photo out of a series by mistake, press Ctrl+Z: the photo is back in its 
 - [Slice 59](59-edit-series-in-viewer.md) builds on it: the viewer's edits are undone with the viewer's „Cofnij” with no extra work.
 - [Slice 60](60-select-and-drag-photos.md): a drag of several photos or „Połącz w serię” is one edit, undone in one step.
 - [Slice 16](16-show-rejected.md) (show and restore rejected photos) reads the same log.
+
+## Tested in the real app (2026-11-30)
+
+By Claude on the user's Mac (debug bundle, a test folder, computer use): a cut, a take-out, „Rozdziel serię” and „Przywróć automatyczne grupowanie” undone one by one newest first with the right toasts, in the viewer (Cmd+Z), from the main window's „Cofnij” while the viewer was open (the strip followed) and after a restart (the cut); an edit, a rejection and another edit mixed, undone newest first (edit, rejection). Pins and the older log entries were unchanged afterwards. Observation: the Mac's ⌫ key does not reject (the shortcut is `Delete`, which a Mac keyboard only sends with Fn); not part of this slice.

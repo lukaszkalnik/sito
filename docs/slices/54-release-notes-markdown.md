@@ -105,3 +105,7 @@ Still to test by the user, on Windows (and macOS when at hand):
 - [Slice 56](56-security-hardening.md): its navigation guard keeps a link from loading a web page into the app window; links here must go to the system browser or stay text.
 - [Slice 42](42-zero-click-update.md): zero-click update may show the notes after the restart instead of before it; it reuses this renderer.
 - [Slice 49](49-promo-website.md): the promo website shows the changelog too and could share the subset rules (not the code; the site is built separately).
+
+## Tested in the real app (2026-11-30)
+
+By Claude on the user's Mac (debug bundle, local manifest with 40 extra items, computer use): steps 1–3 pass. The notes are formatted in the app's font (heading, bold, inline code, the link as text), with „Version 99.0.0 · 1. Dezember 2026” in German and „Version 99.0.0 · 1 December 2026” in English; the 0.0.1 section is not shown; Page Down and End scroll the focused notes. Step 4 waits for the next release.
