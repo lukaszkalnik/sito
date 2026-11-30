@@ -1,10 +1,10 @@
 ---
-status: 📝 plan ready for review
+status: 📝 plan approved
 ---
 
 # Slice 64 – Cleanup from testing on 2026-11-30
 
-Collected by Claude while testing slices 15, 22, 28b, 41, 54, 59, 61 and 62 in the real app on macOS (2026-11-30); each point is outside the slice it was found in. Plan written on 2026-12-01, waiting for approval.
+Collected by Claude while testing slices 15, 22, 28b, 41, 54, 59, 61 and 62 in the real app on macOS (2026-11-30); each point is outside the slice it was found in. Plan written and approved on 2026-12-01; implementation not started.
 
 ## Points
 
