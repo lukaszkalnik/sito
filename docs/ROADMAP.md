@@ -55,14 +55,14 @@ Every slice has its own file, `docs/slices/NN-name.md`, from the moment it is ad
 | 57 | [Fuzz the file parsers](slices/57-fuzz-parsers.md) | ✅ |
 | 38 | [Files changed outside Sito](slices/38-files-changed-outside.md) | ✅ |
 | 28 | [End-to-end tests of the real app](slices/28-real-app-e2e.md) | ✅ |
-| 28b | [Viewer stuck on its first photo](slices/28b-viewer-stuck-loading.md) | 🧪 |
+| 28b | [Viewer stuck on its first photo](slices/28b-viewer-stuck-loading.md) | ✅ |
 | 28a | [Window places on small Mac screens](slices/28a-macos-small-screen-restore.md) | ✅ |
 | 28d | [Un-zooming after a restart on macOS](slices/28d-macos-unzoom-after-restart.md) | 🚫 |
 | 28c | [Flaky real-app tests on Linux](slices/28c-linux-e2e-flakes.md) | ✅ |
 | 14 | [Edit series](slices/14-edit-series.md) | ✅ |
-| 61 | [Gap as a number input](slices/61-gap-number-input.md) | 🧪 |
-| 62 | [Undo series edits](slices/62-undo-series-edits.md) | 🧪 |
-| 59 | [Edit series in the viewer](slices/59-edit-series-in-viewer.md) | 🧪 |
+| 61 | [Gap as a number input](slices/61-gap-number-input.md) | ✅ |
+| 62 | [Undo series edits](slices/62-undo-series-edits.md) | ✅ |
+| 59 | [Edit series in the viewer](slices/59-edit-series-in-viewer.md) | ✅ |
 | 22 | [English and German UI](slices/22-english-german-ui.md) | 🧪 |
 | 15 | [Settings: cache location and size](slices/15-settings.md) | 🧪 |
 | 16 | [Show and restore rejected photos](slices/16-show-rejected.md) | ⬜ |

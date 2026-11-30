@@ -1,10 +1,10 @@
 ---
-status: 🧪 ready for testing
+status: ✅ done
 ---
 
 # Slice 62 – Undo series edits
 
-Drafted on 2026-11-20 in the second review of [slice 59](59-edit-series-in-viewer.md), to be done before it. Planned and approved on 2026-11-20, implemented the same day; waiting for the user's test. What it established is in [Grouping](../domain/grouping.md#series-edited-by-hand), [Rejecting](../domain/rejecting.md) and [Timeline](../domain/timeline.md#editing-series).
+Drafted on 2026-11-20 in the second review of [slice 59](59-edit-series-in-viewer.md), to be done before it. Planned and approved on 2026-11-20, implemented the same day. What it established is in [Grouping](../domain/grouping.md#series-edited-by-hand), [Rejecting](../domain/rejecting.md) and [Timeline](../domain/timeline.md#editing-series). Done on 2026-11-30: tested by Claude in the real app on macOS and accepted by the user (see the test section below).
 
 ## Idea
 

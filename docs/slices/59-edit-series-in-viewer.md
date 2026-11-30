@@ -1,10 +1,10 @@
 ---
-status: 🧪 ready for testing
+status: ✅ done
 ---
 
 # Slice 59 – Edit series in the viewer
 
-Split off from [slice 14](14-edit-series.md) in its review (2026-11-18). Plan drafted on 2026-11-19, narrowed in the user's first review the same day (no joins in the viewer) and revised in the second review on 2026-11-20 (stay in the series after „Wyjmij z serii”, nothing to edit on a series of one, edits undoable first in [slice 62](62-undo-series-edits.md)); „Przywróć automatyczne grupowanie” added on the user's request on 2026-11-20 („kind of undo in another way”); approved on 2026-11-20 (no question before a restore), implemented the same day; waiting for the user's test. What it established is in [Timeline](../domain/timeline.md#editing-series-in-the-viewer).
+Split off from [slice 14](14-edit-series.md) in its review (2026-11-18). Plan drafted on 2026-11-19, narrowed in the user's first review the same day (no joins in the viewer) and revised in the second review on 2026-11-20 (stay in the series after „Wyjmij z serii”, nothing to edit on a series of one, edits undoable first in [slice 62](62-undo-series-edits.md)); „Przywróć automatyczne grupowanie” added on the user's request on 2026-11-20 („kind of undo in another way”); approved on 2026-11-20 (no question before a restore), implemented the same day. What it established is in [Timeline](../domain/timeline.md#editing-series-in-the-viewer). Done on 2026-11-30: tested by Claude in the real app on macOS and accepted by the user (see the test section below).
 
 ## Idea
 

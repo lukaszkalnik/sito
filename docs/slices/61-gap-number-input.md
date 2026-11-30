@@ -1,10 +1,10 @@
 ---
-status: 🧪 ready for testing
+status: ✅ done
 ---
 
 # Slice 61 – Gap as a number input
 
-Asked for by the user on 2026-11-20 as a small UI improvement; implemented the same day, waiting for the user's test. What it established is in [grouping](../domain/grouping.md) and [timeline](../domain/timeline.md).
+Asked for by the user on 2026-11-20 as a small UI improvement; implemented the same day. What it established is in [grouping](../domain/grouping.md) and [timeline](../domain/timeline.md). Done on 2026-11-30: tested by Claude in the real app on macOS and accepted by the user (see the test section below).
 
 ## Idea
 

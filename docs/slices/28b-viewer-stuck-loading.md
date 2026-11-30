@@ -1,10 +1,10 @@
 ---
-status: 🧪 ready for testing
+status: ✅ done
 ---
 
 # Slice 28b – Viewer stuck on its first photo
 
-Found by the real-app e2e suite of [slice 28](28-real-app-e2e.md) on CI (2026-11-15). Cause found and plan approved by the user on 2026-11-16. Steps 1 to 4 implemented on 2026-11-16 (what they established is in [docs/domain/timeline.md](../domain/timeline.md): Reopening a folder, Viewer); verified on 2026-11-16 (see [Result](#result-2026-11-16)), two consecutive green runs of `e2e-app.yml` on `main` (43960305165, 43966090041). Ready for testing: open a photo in the viewer, then open another folder in the main window; the viewer shows „Ten folder nie jest już otwarty w oknie głównym. Wybierz zdjęcie w oknie głównym.”
+Found by the real-app e2e suite of [slice 28](28-real-app-e2e.md) on CI (2026-11-15). Cause found and plan approved by the user on 2026-11-16. Steps 1 to 4 implemented on 2026-11-16 (what they established is in [docs/domain/timeline.md](../domain/timeline.md): Reopening a folder, Viewer); verified on 2026-11-16 (see [Result](#result-2026-11-16)), two consecutive green runs of `e2e-app.yml` on `main` (43960305165, 43966090041). Ready for testing: open a photo in the viewer, then open another folder in the main window; the viewer shows „Ten folder nie jest już otwarty w oknie głównym. Wybierz zdjęcie w oknie głównym.” Done on 2026-11-30: tested by Claude in the real app on macOS and accepted by the user (see the test section below).
 
 ## The bug
 
