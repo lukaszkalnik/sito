@@ -53,7 +53,7 @@ The viewer's strip shows the shown photo's series, so what „came back” is re
 
 ### 5. The flaky mocked e2e test
 
-- Run the mocked suite repeatedly (`npx playwright test --repeat-each=10`, started on 2026-12-01 while planning; result below), find the failing test, find its cause (a race in the test or in the app), and fix it in its own `fix:`/`test:` commit with a deterministic regression test where the cause is in the app.
+- Run the mocked suite repeatedly (`npx playwright test --repeat-each=10`, run on 2026-12-01 while planning: all 1370 runs passed, 40 skipped as always, 7.3 min, so the failure was not reproduced), find the failing test, find its cause (a race in the test or in the app), and fix it in its own `fix:`/`test:` commit with a deterministic regression test where the cause is in the app.
 - If ten repeats pass, repeat with the suite under load (`--workers` at the CPU count, a CPU-heavy job alongside) and with the tests touched by slice 59 (`viewer-series-edit`, the Escape fix) at `--repeat-each=50`. If nothing fails, write that down here with the runs made, and keep the point open for the next failure, with the trace (`retain-on-failure`) as the first thing to read.
 
 ### 6. One drive access prompt on macOS
