@@ -15,6 +15,7 @@ import {
   onViewerShow,
   currentViewerRequest,
   sendViewerShown,
+  setWindowTitle,
   type ViewerPhoto,
   type ViewerRequest,
 } from './api';
@@ -26,16 +27,47 @@ import { LoadingSpinner } from './FullPhoto';
 import { PhotoViewer } from './PhotoViewer';
 import { EDIT_SHORTCUTS, useViewerSeriesMenu } from './useViewerSeriesMenu';
 import { SeriesMenu } from '../series-edit/SeriesMenu';
-import { useViewerPhoto } from './useViewerPhoto';
+import { useViewerPhoto, type ViewerPhotoState } from './useViewerPhoto';
 
 /** Photo id meaning "no photo left to show". */
 const NO_PHOTO = -1;
 
 type UndoControls = ReturnType<typeof useUndo>;
 
+/** The window's title without a photo. */
+const APP_TITLE = 'Sito';
+
+/** Sets the window's title to `title`; `null` keeps the one it has. */
+function useWindowTitle(title: string | null) {
+  useEffect(() => {
+    if (title === null) return;
+    setWindowTitle(title).catch((err: unknown) => console.error('Cannot set the title', err));
+  }, [title]);
+}
+
+/**
+ * The viewer's title in `state`: the photo's name once it is ready, the
+ * app's name with a message instead of a photo, and `null` (keep the title)
+ * while loading, so stepping does not flicker.
+ */
+function titleOf(state: ViewerPhotoState): string | null {
+  switch (state.kind) {
+    case 'ready':
+      return `${state.photo.entry.name} – ${APP_TITLE}`;
+    case 'scanReplaced':
+    case 'error':
+      return APP_TITLE;
+    case 'loading':
+    case 'missing':
+    case 'gone':
+      return null;
+  }
+}
+
 /** Shown when every photo of the view was rejected: a message and "Cofnij". */
 function EmptyViewer({ undoState, undo }: Pick<UndoControls, 'undoState' | 'undo'>) {
   const { t } = useTranslation();
+  useWindowTitle(APP_TITLE);
   return (
     <main className="viewer viewer--empty">
       <p className="viewer-error">{t('viewer.empty')}</p>
@@ -205,6 +237,7 @@ function ViewerPage({
 }: Omit<ReadyViewerProps, 'photo'>) {
   const { t } = useTranslation();
   const state = useViewerPhoto(request);
+  useWindowTitle(titleOf(state));
   switch (state.kind) {
     case 'loading':
     // A restored photo whose timeline is still reloading.

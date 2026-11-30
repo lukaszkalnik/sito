@@ -14,6 +14,7 @@ import {
   onViewerContext,
   onViewerShow,
   sendViewerShown,
+  setWindowTitle,
   type ViewerAnswer,
   type ViewerPhoto,
 } from './api';
@@ -92,6 +93,7 @@ describe('ViewerApp', () => {
     vi.mocked(undoState).mockResolvedValue('none');
     vi.mocked(currentViewerRequest).mockResolvedValue({ id: 3, scanId: 1, mode: 'all', gap: 10 });
     vi.mocked(sendViewerShown).mockResolvedValue();
+    vi.mocked(setWindowTitle).mockResolvedValue();
   });
 
   it('tells the main window which photo it shows, also after a rejection', async () => {
@@ -203,6 +205,82 @@ describe('ViewerApp', () => {
       'Ten folder nie jest już otwarty w oknie głównym. Wybierz zdjęcie w oknie głównym.',
     );
     expect(spinner()).not.toBeInTheDocument();
+  });
+
+  describe('window title', () => {
+    /** Shows photo 3, then answers `next` once the timeline changed. */
+    async function showThenAnswer(next: () => Promise<ViewerAnswer>) {
+      const handlers: (() => void)[] = [];
+      vi.mocked(onTimelineChanged).mockImplementation((handler) => {
+        handlers.push(handler);
+        return Promise.resolve(() => {});
+      });
+      vi.mocked(getViewerPhoto).mockResolvedValueOnce(page(3, null)).mockImplementation(next);
+      render(<ViewerApp />);
+      await vi.waitFor(() => expect(setWindowTitle).toHaveBeenLastCalledWith('IMG_3.jpg – Sito'));
+      act(() => handlers.forEach((handler) => handler()));
+    }
+
+    it('is „Sito” once the folder is no longer open', async () => {
+      await showThenAnswer(() => Promise.resolve({ kind: 'scanReplaced' }));
+
+      await screen.findByRole('alert');
+      expect(setWindowTitle).toHaveBeenLastCalledWith('Sito');
+    });
+
+    it('is „Sito” when the photo cannot be loaded', async () => {
+      await showThenAnswer(() => Promise.reject(new Error('broken')));
+
+      await screen.findByRole('alert');
+      expect(setWindowTitle).toHaveBeenLastCalledWith('Sito');
+    });
+
+    it('names the photo again once one is shown', async () => {
+      let replaced = true;
+      await showThenAnswer(() =>
+        Promise.resolve(replaced ? { kind: 'scanReplaced' } : page(4, null)),
+      );
+      await vi.waitFor(() => expect(setWindowTitle).toHaveBeenLastCalledWith('Sito'));
+
+      replaced = false;
+      act(() => {
+        vi.mocked(onTimelineChanged).mock.calls.forEach(([handler]) => handler());
+      });
+
+      await vi.waitFor(() => expect(setWindowTitle).toHaveBeenLastCalledWith('IMG_4.jpg – Sito'));
+    });
+
+    it('is „Sito” once the last photo is rejected', async () => {
+      vi.mocked(getViewerPhoto).mockResolvedValue(page(3, null));
+      vi.mocked(rejectPhoto).mockResolvedValue({
+        name: 'IMG_3.jpg',
+        to: { kind: 'folder', folder: 'Odrzucone' },
+      });
+      render(<ViewerApp />);
+      await vi.waitFor(() => expect(setWindowTitle).toHaveBeenLastCalledWith('IMG_3.jpg – Sito'));
+
+      await userEvent.click(screen.getByRole('button', { name: 'Odrzuć' }));
+
+      await screen.findByText('Brak zdjęć do pokazania.');
+      expect(setWindowTitle).toHaveBeenLastCalledWith('Sito');
+    });
+
+    it('keeps the photo’s name while the next photo loads', async () => {
+      vi.mocked(getViewerPhoto)
+        .mockResolvedValueOnce(page(3, 4))
+        .mockReturnValue(new Promise(() => {}));
+      vi.mocked(rejectPhoto).mockResolvedValue({
+        name: 'IMG_3.jpg',
+        to: { kind: 'folder', folder: 'Odrzucone' },
+      });
+      render(<ViewerApp />);
+      await vi.waitFor(() => expect(setWindowTitle).toHaveBeenLastCalledWith('IMG_3.jpg – Sito'));
+
+      await userEvent.click(screen.getByRole('button', { name: 'Odrzuć' }));
+
+      await vi.waitFor(() => expect(getViewerPhoto).toHaveBeenCalledTimes(2));
+      expect(setWindowTitle).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('shows its photo without loading the whole timeline', async () => {

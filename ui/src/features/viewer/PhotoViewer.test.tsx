@@ -4,14 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { onTimelineChanged } from '../reject/api';
 import type { TimelineEntry } from '../timeline/api';
-import { checkPhotoFile, setWindowTitle } from './api';
+import { checkPhotoFile } from './api';
 import '../../i18n';
 import { PhotoViewer } from './PhotoViewer';
 import { entry, pageOf, renderViewer, viewerProps } from './photoViewerFixtures';
 
 vi.mock('./api', () => ({
   photoUrl: (scanId: number, id: number) => `photo://localhost/${id}?scan=${scanId}`,
-  setWindowTitle: vi.fn(() => Promise.resolve()),
   checkPhotoFile: vi.fn(() => Promise.resolve(null)),
 }));
 vi.mock('../reject/api', async (importActual) => ({
@@ -58,7 +57,7 @@ describe('PhotoViewer', () => {
     expect(screen.getByText('812 kB')).toBeInTheDocument();
   });
 
-  it('shows the photo with its name, time and folder, and titles the window', () => {
+  it('shows the photo with its name, time and folder', () => {
     renderViewer(pageOf(2));
 
     expect(screen.getByTestId('viewer-photo-loading')).toHaveAttribute(
@@ -68,7 +67,6 @@ describe('PhotoViewer', () => {
     expect(screen.getByText('IMG_2.jpg')).toBeInTheDocument();
     expect(screen.getByText(/12:00:07/)).toBeInTheDocument();
     expect(screen.getByText('Camera')).toBeInTheDocument();
-    expect(setWindowTitle).toHaveBeenCalledWith('IMG_2.jpg – Sito');
   });
 
   it('keeps the shown photo until the next one has loaded', () => {

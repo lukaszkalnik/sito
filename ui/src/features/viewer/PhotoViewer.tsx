@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { photoUrl, setWindowTitle, type ViewerPhoto } from './api';
+import { photoUrl, type ViewerPhoto } from './api';
 import { useShortcuts } from '../../shortcuts/useShortcuts';
 import { menuRequest, type MenuRequest } from '../timeline/menuRequest';
 import { FullPhoto } from './FullPhoto';
@@ -121,9 +121,6 @@ export function PhotoViewer(props: PhotoViewerProps) {
   const { entry, previous, next } = photo;
   const { t } = useTranslation();
 
-  useEffect(() => {
-    void setWindowTitle(`${entry.name} – Sito`);
-  }, [entry.name]);
   useViewerKeys(previous, next, props);
   usePreload(scanId, next, previous);
   const zoom = usePhotoZoom(photo);
