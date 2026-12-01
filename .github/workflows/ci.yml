@@ -96,7 +96,7 @@ jobs:
           rustup default stable
           rustc +stable --version --verbose
       # Pinned, so the generated notices match the ones made locally.
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with:
           tool: cargo-about@0.9.3
       # Fails on a license that is not in about.toml.
@@ -118,7 +118,7 @@ jobs:
           persist-credentials: false
       # Fails on a finding: an unpinned action, a missing `permissions` block,
       # an expression inside a `run:` script. Exceptions are in .github/zizmor.yml.
-      - uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           inputs: .github
           version: 1.32.0
