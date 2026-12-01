@@ -1,10 +1,10 @@
 ---
-status: 🧪 testing
+status: ✅ done
 ---
 
 # Slice 64 – Cleanup from testing on 2026-11-30
 
-Collected by Claude while testing slices 15, 22, 28b, 41, 54, 59, 61 and 62 in the real app on macOS (2026-11-30); each point is outside the slice it was found in. Plan written and approved on 2026-12-01; implementation not started.
+Collected by Claude while testing slices 15, 22, 28b, 41, 54, 59, 61 and 62 in the real app on macOS (2026-11-30); each point is outside the slice it was found in. Plan written and approved on 2026-12-01; implemented and tested in the real app on macOS the same day (see Outcome). Knowledge moved to docs/domain (languages, rejecting, timeline, grouping, photos); the open question of point 6 moved to slice 50.
 
 ## Points
 
@@ -85,6 +85,10 @@ First find out what raises the prompts, then fix it:
    - Cached thumbnails never touch the drive; thumbnails not in the cache read the photo and wait too. With the grid scrolled to uncached photos before answering, three threads waited at once (the refresh and both thumbnail workers), and macOS still showed **one** prompt (counted by the user), releasing all three together.
    
    So parallel work at start does not multiply the prompt, and making the opening wait for one access first would not change what the user sees. The three prompts after the update to v0.16.0 (installed from the DMG over 0.15.1) have another, still unknown cause; candidates are the install itself (Finder copying over the old app, a still running old version) or the first start of a newly copied app. Next step: count the prompts when the next release is installed the same way, with the last folder on the external drive, and on its second start. Signing the app ([slice 50](50-macos-code-signing.md)) keeps the grant across updates anyway, so the point moves there.
+
+## Real-app test (2026-12-01, macOS, debug bundle)
+
+In a test folder (five copies of one Canon photo, a Pixel photo, an existing `Rejected` folder) under Polish: cut before c, take out d, „Rozdziel serię” on c, then in the viewer on c „Przywróć automatyczne grupowanie”: the strip shows all five and every thumbnail pulses, also a and b, which had kept their series. ⌫ on c: „P406042c.jpg → Rejected”, the photo went into `Rejected`; ⌘⌫ on d: „P406042d.jpg → Rejected”; ⌘Z twice brought both back. With the viewer open, opening Extreme SSD in the main window: the viewer shows „Ten folder nie jest już otwarty w oknie głównym…” with the title „Sito”. Language, gap and view were restored; the action log's test entries (18–23) only concern the test folder, the rejections undone and the edits ended in a restore. Drive prompts: see point 6. Not tested here: Windows (keys, toast and title are platform-independent).
 
 ## Testing
 
