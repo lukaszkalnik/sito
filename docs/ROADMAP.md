@@ -64,6 +64,7 @@ Every slice has its own file, `docs/slices/NN-name.md`, from the moment it is ad
 | 62 | [Undo series edits](slices/62-undo-series-edits.md) | ✅ |
 | 59 | [Edit series in the viewer](slices/59-edit-series-in-viewer.md) | ✅ |
 | 64 | [Cleanup from testing on 2026-11-30](slices/64-cleanup-from-testing.md) | ✅ |
+| 64a | [The release build keeps the drive grant on macOS](slices/64a-macos-drive-grant.md) | 🧪 |
 | 22 | [English and German UI](slices/22-english-german-ui.md) | 🧪 |
 | 15 | [Settings: cache location and size](slices/15-settings.md) | 🧪 |
 | 16 | [Show and restore rejected photos](slices/16-show-rejected.md) | ⬜ |

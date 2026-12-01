@@ -4,7 +4,7 @@ status: ✅ done
 
 # Slice 64 – Cleanup from testing on 2026-11-30
 
-Collected by Claude while testing slices 15, 22, 28b, 41, 54, 59, 61 and 62 in the real app on macOS (2026-11-30); each point is outside the slice it was found in. Plan written and approved on 2026-12-01; implemented and tested in the real app on macOS the same day (see Outcome). Knowledge moved to docs/domain (languages, rejecting, timeline, grouping, photos); the open question of point 6 moved to slice 50.
+Collected by Claude while testing slices 15, 22, 28b, 41, 54, 59, 61 and 62 in the real app on macOS (2026-11-30); each point is outside the slice it was found in. Plan written and approved on 2026-12-01; implemented and tested in the real app on macOS the same day (see Outcome). Knowledge moved to docs/domain (languages, rejecting, timeline, grouping, photos); the cause of point 6's three prompts is fixed in slice 64a.
 
 ## Points
 
@@ -84,7 +84,7 @@ First find out what raises the prompts, then fix it:
    - The background refresh's folder walk waits until the prompt is answered (15 s in the first run).
    - Cached thumbnails never touch the drive; thumbnails not in the cache read the photo and wait too. With the grid scrolled to uncached photos before answering, three threads waited at once (the refresh and both thumbnail workers), and macOS still showed **one** prompt (counted by the user), releasing all three together.
    
-   So parallel work at start does not multiply the prompt, and making the opening wait for one access first would not change what the user sees. The three prompts after the update to v0.16.0 (installed from the DMG over 0.15.1) have another, still unknown cause; candidates are the install itself (Finder copying over the old app, a still running old version) or the first start of a newly copied app. Next step: count the prompts when the next release is installed the same way, with the last folder on the external drive, and on its second start. Signing the app ([slice 50](50-macos-code-signing.md)) keeps the grant across updates anyway, so the point moves there.
+   So parallel work at start does not multiply the prompt, and making the opening wait for one access first would not change what the user sees. The three prompts after the update to v0.16.0 had another cause, found right after: the release bundle has no designated requirement, so macOS never keeps the grant and asks for each access (the installed v0.16.0 asked three times after a reset and again after a restart). Fixed in [slice 64a](64a-macos-drive-grant.md).
 
 ## Real-app test (2026-12-01, macOS, debug bundle)
 
