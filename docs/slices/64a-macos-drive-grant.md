@@ -1,5 +1,6 @@
 ---
 status: 🧪 ready for testing
+release: v0.16.1
 ---
 
 # Slice 64a – The release build keeps the drive grant on macOS

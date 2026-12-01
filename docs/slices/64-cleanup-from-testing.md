@@ -1,5 +1,6 @@
 ---
 status: ✅ done
+release: v0.16.1
 ---
 
 # Slice 64 – Cleanup from testing on 2026-11-30

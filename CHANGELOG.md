@@ -2,6 +2,16 @@
 
 What changed in each release of Sito, from the user's point of view. The section of a version is published as its GitHub release notes.
 
+## v0.16.1 – 2026-12-01
+
+### Fixed
+
+- **On macOS, Sito asks for access to an external or network drive only once per version.** Before, it asked again on every start, and several times in a row, because macOS could not remember the answer for the app. After installing a new version it still asks once, until the app is signed. ([slice 64a](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/64a-macos-drive-grant.md))
+- **The ⌫ key rejects a photo in the viewer on a Mac**, and so does ⌘⌫ as in Finder. Before, only the Delete key did, which a Mac keyboard sends only with Fn. ([slice 64](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/64-cleanup-from-testing.md))
+- The message after rejecting a photo names the folder it really went to: in a folder that already has a rejected-photos folder from another language (e.g. “Rejected” while Sito speaks Polish), it named the current language's folder instead. ([slice 64](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/64-cleanup-from-testing.md))
+- After „Przywróć automatyczne grupowanie” in the viewer, the series strip highlights every photo that came back into the series, not only some of them. ([slice 64](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/64-cleanup-from-testing.md))
+- The viewer's window title is just „Sito” when it shows no photo (its folder closed in the main window, a load error, or every photo rejected), instead of the last photo's name. ([slice 64](https://github.com/lukaszkalnik/sito/blob/main/docs/slices/64-cleanup-from-testing.md))
+
 ## v0.16.0 – 2026-11-30
 
 ### New
