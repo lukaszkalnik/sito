@@ -1,5 +1,5 @@
 ---
-status: 📝 plan approved
+status: 🧪 testing
 ---
 
 # Slice 64 – Cleanup from testing on 2026-11-30
@@ -64,6 +64,27 @@ First find out what raises the prompts, then fix it:
 - **Fix (expected shape, refined by the experiment):** opening a folder first makes one access that macOS asks about (listing the folder, e.g. reading its first entry) on one thread and waits for it, before the cached timeline is shown and before any parallel work starts (refresh, EXIF pass, thumbnails). The `thumb:`/`photo:` protocols of a folder wait for that access too (a gate in `AppState` per opening), so a thumbnail request cannot raise its own prompt. If the user denies access, the folder fails to open with the existing error for an unreadable folder.
 - The gate lives in `src-tauri` (it is about threads and the OS prompt, not domain logic); a unit test checks that work waiting on the gate starts only after it opens. The prompt itself can only be tested by hand on the Mac (written down in „Testing”).
 - Domain: a line in [photos.md](../domain/photos.md) or [security.md](../domain/security.md) on macOS asking once for a removable or network volume.
+
+## Outcome
+
+1. Done: the toast names the folder from the backend's answer (`RejectedDto.to`).
+2. Done: ⌫ and ⌘⌫ (Ctrl+⌫) reject; the keymap allows several shortcuts per action.
+3. Done: `joined` in `crates/core/src/series/changed.rs`; a restore adds the photos that came into the edited photo's series to `changed`. Restoring a single photo now also pulses the rest of its series (they all came into its strip).
+4. Done: the title is set in `ViewerPage`/`EmptyViewer` from the viewer's state.
+5. **Flaky mocked e2e tests found and fixed.** Ten plain repeats (2026-12-01, 1370 runs) passed. Under load (`--repeat-each=5 --workers=8` with four CPU-burning processes alongside) five tests failed, all from timing assumptions in the tests, none from a race in the app:
+   - `scan.spec.ts` (picks a folder…): the scanning state lasted only the mock's 300 ms of wall time and could be missed. The mock can now hold `start_scan` (`scanHeld`, released with `releaseScan`).
+   - `viewer.spec.ts` (spinner while a photo is slow): the viewer fetches the next photo ahead; when that happened before the test held photo 2, the image was cached and no spinner showed. Photo 2 is now held before the viewer starts.
+   - `viewer-toolbar.spec.ts` (bar one height…): opens ten pages in one test and ran out of its 30 s; marked `test.slow()`.
+   - `cache-settings.spec.ts` (moves the cache…): the mocked move ran on 1.5 s timers inside a 5 s assertion. The move now advances one step per `stepCacheMove` from the test.
+   - `series.spec.ts` (keeps the scroll position…), and the same pattern in `gap.spec.ts`: the top photo was read right after `scrollTo`, before the virtualized list rendered the rows of the new position. They now poll until a photo is there.
+   
+   After the fixes: the whole suite five times under the same load (690 runs) and the slice 59 tests (`viewer-series-edit`, `series-edit`) 50 times (800 runs), all green. The mock's option types moved to `ui/e2e/tauri-mock-options.ts` (the mock passed the file-length limit).
+6. **The experiment did not confirm the planned cause; no gate was built.** On 2026-12-01, with the permission reset (`tccutil reset SystemPolicyRemovableVolumes io.github.lukaszkalnik.sito`) and a debug bundle reopening a 34 000-photo folder on an external SSD, logging every first access:
+   - `path.is_dir()` (a stat) does not ask and does not wait.
+   - The background refresh's folder walk waits until the prompt is answered (15 s in the first run).
+   - Cached thumbnails never touch the drive; thumbnails not in the cache read the photo and wait too. With the grid scrolled to uncached photos before answering, three threads waited at once (the refresh and both thumbnail workers), and macOS still showed **one** prompt (counted by the user), releasing all three together.
+   
+   So parallel work at start does not multiply the prompt, and making the opening wait for one access first would not change what the user sees. The three prompts after the update to v0.16.0 (installed from the DMG over 0.15.1) have another, still unknown cause; candidates are the install itself (Finder copying over the old app, a still running old version) or the first start of a newly copied app. Next step: count the prompts when the next release is installed the same way, with the last folder on the external drive, and on its second start. Signing the app ([slice 50](50-macos-code-signing.md)) keeps the grant across updates anyway, so the point moves there.
 
 ## Testing
 
