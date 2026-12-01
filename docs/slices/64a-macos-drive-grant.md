@@ -1,5 +1,5 @@
 ---
-status: 🧪 ready for testing
+status: ✅ done
 release: v0.16.1
 ---
 
@@ -22,4 +22,4 @@ The release bundle is a universal binary (`--target universal-apple-darwin`) tha
 ## Testing
 
 - Done on 2026-12-01 with a local universal release bundle (`npm run tauri build -- --target universal-apple-darwin --bundles app`): the bundle is signed as `io.github.lukaszkalnik.sito`, `codesign -d -r-` shows a designated requirement (one cdhash per architecture), `codesign --verify --deep --strict` passes, and Tauri turned on the hardened runtime; grid and viewer work. With the permission reset and the last folder on the external drive (34 000 photos): one prompt (counted by the user); after a restart without a reset: no prompt.
-- Still to test: the DMG from the release workflow, installed over the previous version (one prompt), and its second start (none). Gatekeeper's handling of the downloaded DMG is unchanged (it was unsigned before; an ad-hoc signature is not a Developer ID either).
+- Done on 2026-12-01 with the DMG of the v0.16.1 release, installed over v0.16.0: the bundle has a designated requirement (one cdhash per architecture) and passes `codesign --verify --deep --strict`; the first start asked once for the external drive, a restart did not ask (counted by the user). Gatekeeper's handling of the downloaded DMG is unchanged (it was unsigned before; an ad-hoc signature is not a Developer ID either).
