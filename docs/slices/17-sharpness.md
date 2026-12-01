@@ -1,5 +1,5 @@
 ---
-status: 📝 planned
+status: 🚧 in progress
 ---
 
 # Slice 17 – Blurry photos in series
@@ -31,9 +31,9 @@ Sito measures how sharp each photo is, with a score that means the same for ever
 Pure functions in `crates/core` on a grayscale image, no I/O. An absolute measure looks at **how wide edges are**, not how much detail there is: a sharp edge goes from dark to light within 1–2 px at a given size, a blurred one over many, whatever the scene. The approach follows established no-reference blur metrics (edge width, Marziliano et al. 2002; just-noticeable blur and CPBD, Ferzli & Karam 2009, Narvekar & Karam 2011).
 
 1. **Fixed size.** Decode downscaled (the reduced-size JPEG decode of `decode_photo`, RAW through its embedded preview, TIFF's first page) and resize to **2000 px on the long edge** (see [the change from 2048](#changes-in-the-2026-12-01-revision)), grayscale. At 1024 px a 12 MP phone photo is shrunk four times and a slight miss of focus disappears; about 2000 px keeps it visible (decided by the user). Photos smaller than that are measured at their own size, if their long edge is at least 1024 px.
-2. **Edges.** Sobel gradients; edge pixels are the local maxima of the gradient magnitude above a contrast threshold. For each edge pixel, its **width** is the distance between the intensity minimum and maximum on either side along the gradient direction (rounded to horizontal or vertical).
-3. **Per edge: sharp or not.** An edge counts as sharp when its width is at most the just-noticeable blur width for its contrast (wider for low-contrast edges, as in CPBD).
-4. **Per tile:** tiles of 128×128 px; a tile with too few edge pixels is skipped. Tile score = share of its edges that are sharp.
+2. **Edges.** Sobel gradients; edge pixels are the local maxima of the gradient magnitude along the gradient direction (rounded to horizontal or vertical), with a low gradient threshold (so blurred edges are still found) and a minimum contrast between the edge's two sides (which drops noise). Each edge runs from the intensity minimum to the maximum on either side; its **width** is measured between 10 % and 90 % of that rise, interpolated, and corrected for the edge's angle to the axis (a Gaussian blur of σ is about 2.56 σ wide).
+3. **Per edge: a credit from 1 to 0.** Full credit up to 1.5 px, none from 6 px, linear in between; both widths are 1.4 times larger for faint edges (contrast up to 50 levels), as in CPBD. A graded credit instead of sharp-or-not, so the score falls smoothly with blur and a threshold can be chosen anywhere.
+4. **Per tile:** tiles of 128×128 px; a tile with fewer than 32 edge pixels is skipped. Tile score = mean credit of its edges, taken **per axis** (edges measured horizontally and vertically, each counting with at least 16 edges) and the lower of the two: motion blur widens edges across one axis only and would otherwise be averaged away.
 5. **Photo score = mean tile score of the best 10 % of tiles with enough edges**, as 0–100. The subject is usually what is in focus, so a blurred background (bokeh) or a plain sky does not pull the score down. With too few judged tiles the photo has no score.
 
 Motion blur widens edges in one direction only; it counts as blur here (the direction could tell it apart from defocus later, for slice 44's reason text).
@@ -105,11 +105,17 @@ The user picks the default blur threshold by looking at photos, not at numbers (
 
    (copy the Key first; the command writes the clipboard to the file). Claude then only checks that the file exists, never prints it.
 
+## Progress
+
+- **Step 1 done on 2026-12-01:** `crates/core/src/analysis/` (`prepare`, `edges`, `tiles`, `sharpness`, unit tests on synthetic images), the `sharpness` example, `scripts/flickr_sample.py`, `scripts/sharpness_report.py` with its page in `scripts/sharpness_report/` (the page's logic is tested with `node --test scripts/sharpness_report/`, the Python side with `uv run --with pillow python -m unittest discover -s scripts -p "test_*.py"`). The first unit tests showed that the planned measure (width from extreme to extreme, sharp-or-not per edge, all edges of a tile together) jumped from 100 to 0 within one σ step and missed motion blur, so it became the measure described in [Measure](#measure) (10–90 % width, graded credit, weaker axis per tile). On the synthetic scene: σ 0 → 100, σ 1 → about 75, σ 2 → about 20, σ 2.5 and more → near 0. The constants are still guesses for step 2.
+- **Fixtures moved to step 3:** `fixtures/sharpness/` and its integration test need the pipeline's marks (step 3–4) and a few photos of the Flickr sample, so they are made with the storage and pass.
+- **Step 2 in progress:** first sample gathered in Chrome (see below); the report page and the timing on the 34,000-photo folder follow.
+
 ## Order of work
 
-1. **Measure and tuning tools** (core and scripts only): `prepare`, `edges`, `tiles`, `sharpness`, their unit tests on synthetic images, the example, `flickr_sample.py`, `sharpness_report.py`, and the fixture sets.
+1. **Measure and tuning tools** (core and scripts only): `prepare`, `edges`, `tiles`, `sharpness`, their unit tests on synthetic images, the example, `flickr_sample.py`, `sharpness_report.py`. (The fixture sets moved to step 3, see [Progress](#progress).)
 2. **Choosing the threshold, with the user** (a stop): Claude downloads the Flickr sample, opens the page in the browser pane, and the user experiments and names the value ([Choosing the threshold](#choosing-the-threshold)); the page can be run on the user's own folders as well. Claude also times the example on the 34,000-photo folder on the external SSD; if measuring all its photos would take more than about an hour, the plan is revised before going on (e.g. two threads, or a smaller size).
-3. **Storage and pass** (core and Tauri), with their tests.
+3. **Storage and pass** (core and Tauri), with their tests, and the fixture sets `fixtures/sharpness/` with their integration test.
 4. **Marks and UI**, mocked e2e tests.
 5. **Real-app spec, test in the real app on this Mac** (debug bundle, computer use), domain files, slice done.
 

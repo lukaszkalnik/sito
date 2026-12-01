@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Próg ostrości</title>
+    <link rel="stylesheet" href=".sharpness-report/page.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <label class="slider">
+        <span>Próg</span>
+        <output id="value">40</output>
+        <input
+          id="threshold"
+          type="range"
+          min="0"
+          max="101"
+          step="1"
+          value="40"
+        />
+      </label>
+      <div class="stats" id="stats" aria-live="polite"></div>
+      <button type="button" id="copy">Kopiuj wynik</button>
+    </header>
+    <p class="hint">
+      Kliknij zdjęcie, aby zobaczyć je w 100 %. ←/→ przechodzą dalej,
+      <kbd>S</kbd> oznacza jako ostre, <kbd>B</kbd> jako nieostre,
+      <kbd>0</kbd> usuwa oznaczenie, <kbd>Esc</kbd> zamyka.
+    </p>
+    <main class="columns">
+      <section>
+        <h2>Ostre <span id="count-sharp"></span></h2>
+        <div class="grid" id="sharp"></div>
+      </section>
+      <section>
+        <h2>Nieostre <span id="count-blurry"></span></h2>
+        <div class="grid" id="blurry"></div>
+      </section>
+      <section>
+        <h2>Nie do oceny <span id="count-unjudged"></span></h2>
+        <div class="grid" id="unjudged"></div>
+      </section>
+    </main>
+    <dialog id="viewer">
+      <div class="viewer-bar">
+        <span id="viewer-title"></span>
+        <span class="viewer-actions">
+          <button type="button" data-mark="sharp">Ostre (S)</button>
+          <button type="button" data-mark="blurry">Nieostre (B)</button>
+          <button type="button" data-mark="">Bez oznaczenia (0)</button>
+          <button type="button" id="fit">Dopasuj</button>
+          <button type="button" id="close">Zamknij (Esc)</button>
+        </span>
+      </div>
+      <div class="viewer-image" id="viewer-scroll">
+        <img id="viewer-img" alt="" />
+      </div>
+    </dialog>
+    <script type="application/json" id="data">
+      __DATA__
+    </script>
+    <script type="module" src=".sharpness-report/page.mjs"></script>
+  </body>
+</html>
