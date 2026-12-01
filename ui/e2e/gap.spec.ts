@@ -99,6 +99,8 @@ test('keeps the photos in view in place when the gap changes', async ({ page }) 
   await openTimeline(page);
   await expect(page.getByRole('status')).toContainText('250 serii');
   await page.getByTestId('timeline').evaluate((el) => el.scrollTo(0, 30000));
+  // The list renders the rows of the new position after the scroll event.
+  await expect.poll(async () => (await topPhoto(page)).name).not.toBe('');
   const before = await topPhoto(page);
   expect(before.name).not.toBe('');
 

@@ -82,8 +82,9 @@ test('keeps the scroll position when switching views', async ({ page }) => {
   await openTimeline(page, EVERY_TENTH);
   await expect(page.getByTestId('timeline')).toBeVisible();
   await page.getByTestId('timeline').evaluate((el) => el.scrollTo(0, 50000));
+  // The list renders the rows of the new position after the scroll event.
+  await expect.poll(async () => (await topPhoto(page)).name).not.toBe('');
   const inSeries = await topPhoto(page);
-  expect(inSeries.name).not.toBe('');
 
   await showView(page, 'Wszystkie zdjęcia');
 

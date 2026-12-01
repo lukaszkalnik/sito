@@ -131,6 +131,9 @@ for (const width of WIDTHS.filter((w) => w > BREAKPOINT)) {
 }
 
 test('keeps the bar one height at every width and for every photo', async ({ browser }) => {
+  // One page per case, each loading the app: under load that takes longer
+  // than one test's usual budget (it timed out at 30 s on 2026-12-01).
+  test.slow();
   const cases = WIDTHS.flatMap((width) => [TAKEOUT, PLAIN].map((entry) => ({ width, entry })));
   const heights = new Set<number>();
   for (const { width, entry } of cases) {

@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /** The `CacheSettingsDto` the cache mock returns. */
 interface CacheSettingsMock {
@@ -12,8 +12,25 @@ interface CacheSettingsMock {
 export interface CacheMock {
   settings?: CacheSettingsMock;
   size?: { thumbnails: number; photoData: number };
+  /**
+   * The progress `move_cache` sends, one message per {@link stepCacheMove};
+   * the step after the last one finishes the move.
+   */
   moveProgress?: { done: number; total: number }[];
-  stepMs?: number;
+}
+
+/**
+ * Takes the running cache move one step further (see `CacheMock.moveProgress`),
+ * waiting for the move to be asked for first.
+ */
+export async function stepCacheMove(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (window as unknown as { __stepCacheMove: () => boolean }).__stepCacheMove(),
+      ),
+    )
+    .toBe(true);
 }
 
 /**
@@ -37,29 +54,36 @@ export async function mockCache(page: Page, mock: CacheMock | undefined): Promis
     const cacheSize = {
       ...(m?.size ?? { thumbnails: 412 * 1024 * 1024, photoData: 18 << 20 }),
     };
-    /** Streams the move's progress through `channel`, then resolves with the new settings. */
+    // The steps of the running move, run one per `__stepCacheMove`.
+    const moveSteps: (() => void)[] = [];
+    Object.defineProperty(window, '__stepCacheMove', {
+      value: () => {
+        const step = moveSteps.shift();
+        step?.();
+        return step !== undefined;
+      },
+    });
+    /**
+     * Streams the move's progress through `channel`, a message per step,
+     * then resolves with the new settings on the step after the last.
+     */
     const moveCache = (folder: string | null, channel: { id: number }) =>
       new Promise((resolve) => {
-        const steps = m?.moveProgress ?? [];
-        const every = m?.stepMs ?? 300;
         const send = callbacks().get(channel.id);
-        steps.forEach((message, index) =>
-          setTimeout(() => send?.({ index, message }), every * (index + 1)),
+        (m?.moveProgress ?? []).forEach((message, index) =>
+          moveSteps.push(() => send?.({ index, message })),
         );
-        setTimeout(
-          () => {
-            cacheSettings =
-              folder === null
-                ? { ...cacheSettings, folder: defaultCacheDir, location: { kind: 'default' } }
-                : {
-                    ...cacheSettings,
-                    folder: `${folder}\\Sito-cache`,
-                    location: { kind: 'chosen' },
-                  };
-            resolve(cacheSettings);
-          },
-          every * (steps.length + 1),
-        );
+        moveSteps.push(() => {
+          cacheSettings =
+            folder === null
+              ? { ...cacheSettings, folder: defaultCacheDir, location: { kind: 'default' } }
+              : {
+                  ...cacheSettings,
+                  folder: `${folder}\\Sito-cache`,
+                  location: { kind: 'chosen' },
+                };
+          resolve(cacheSettings);
+        });
       });
     /** Answers the cache settings' commands; `undefined` for any other command. */
     const cacheCommand = (cmd: string, args: Record<string, unknown>): unknown => {

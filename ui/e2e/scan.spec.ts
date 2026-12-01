@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { emitTauriEvent, invokedCommands, mockTauri } from './tauri-mock';
+import { emitTauriEvent, invokedCommands, mockTauri, releaseScan } from './tauri-mock';
 
 test('picks a folder, shows both progress phases and then the timeline', async ({ page }) => {
   await mockTauri(page, {
@@ -9,6 +9,7 @@ test('picks a folder, shows both progress phases and then the timeline', async (
       { phase: 'searching', found: 120 },
       { phase: 'reading', done: 200, total: 1234 },
     ],
+    scanHeld: true,
     scanResult: { ok: { scanId: 1, photosFound: 1234, unreadableEntries: 0, withoutDate: 3 } },
     timeline: { count: 1234, newest: '2024-06-01T12:00:00', stepSeconds: 600 },
     series: { every: 10, size: 3 },
@@ -19,6 +20,7 @@ test('picks a folder, shows both progress phases and then the timeline', async (
 
   await expect(page.getByText('Folder: C:\\Zdjęcia')).toBeVisible();
   await expect(page.getByRole('status')).toContainText('Odczytywanie dat: 200 z 1234');
+  await releaseScan(page);
   await expect(
     page.getByText('Znaleziono 1234 zdjęcia. 124 serie (372 zdjęcia). Bez daty zdjęcia: 3.'),
   ).toBeVisible();

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { stepCacheMove } from './cache-mock';
 import { emitTauriEvent, invokedCommands, mockTauri, type TauriMock } from './tauri-mock';
 
 const SHOW_CACHE_SETTINGS = 'settings-show-cache';
@@ -67,10 +68,13 @@ test('moves the cache to another folder with progress, then back', async ({ page
         { done: 1000, total: 3000 },
         { done: 3000, total: 3000 },
       ],
-      // Long enough for each step to be seen.
-      stepMs: 1500,
     },
   });
+  /** Runs every step of the move: its progress, then its end. */
+  const finishMove = async () => {
+    await stepCacheMove(page);
+    await stepCacheMove(page);
+  };
 
   await dialog.getByRole('button', { name: 'Zmień…' }).click();
   const question = dialog.getByRole('alertdialog');
@@ -79,13 +83,17 @@ test('moves the cache to another folder with progress, then back', async ({ page
   );
   await question.getByRole('button', { name: 'Przenieś' }).click();
 
+  await stepCacheMove(page);
   await expect(dialog.getByRole('status')).toHaveText(/Przenoszenie: 1000 z 3000 plików/u);
   await expect(dialog.getByRole('button', { name: 'Zamknij' })).toBeDisabled();
+  await finishMove();
   await expect(dialog.getByRole('button', { name: 'Przywróć domyślny' })).toBeVisible();
   await expect(dialog.getByTitle('C:\\Zdjęcia\\Sito-cache')).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Przywróć domyślny' }).click();
   await dialog.getByRole('alertdialog').getByRole('button', { name: 'Przenieś' }).click();
+  await stepCacheMove(page);
+  await finishMove();
   await expect(dialog.getByRole('button', { name: 'Przywróć domyślny' })).toBeHidden();
   const moves = (await invokedCommands(page))
     .filter(({ cmd }) => cmd === 'move_cache')
@@ -117,6 +125,7 @@ test('says at start that the chosen cache folder is missing', async ({ page }) =
   const dialog = page.getByRole('dialog', { name: 'Pamięć podręczna' });
   await expect(dialog).toContainText('Miniatury: 3 MB · Dane zdjęć: 0 kB');
   await dialog.getByRole('button', { name: 'Przywróć domyślny' }).click();
+  await stepCacheMove(page);
   await expect(dialog.getByRole('button', { name: 'Przywróć domyślny' })).toBeHidden();
   await dialog.getByRole('button', { name: 'Zamknij' }).click();
   await expect(notice).toBeHidden();

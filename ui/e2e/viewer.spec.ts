@@ -8,20 +8,37 @@ const PIXEL = Buffer.from(
   'base64',
 );
 
-// 30 photos (IMG_00030 is id 0); series of 3 at ids 0–2, 10–12 and 20–22.
-async function openViewer(
-  page: Page,
-  id: number,
-  mode: 'series' | 'all',
-  photoImage: { contentType: string; body: Buffer } = { contentType: 'image/png', body: PIXEL },
-  more: Partial<TauriMock> = {},
-) {
+type PhotoImage = { contentType: string; body: Buffer };
+
+/** Serves every photo as `photoImage` and every thumbnail as a pixel. */
+async function serveImages(page: Page, photoImage: PhotoImage) {
   await page.route('http://photo.localhost/**', (route) =>
     route.fulfill({ status: 200, ...photoImage }),
   );
   await page.route('http://thumb.localhost/**', (route) =>
     route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL }),
   );
+}
+
+// 30 photos (IMG_00030 is id 0); series of 3 at ids 0–2, 10–12 and 20–22.
+async function openViewer(
+  page: Page,
+  id: number,
+  mode: 'series' | 'all',
+  photoImage: PhotoImage = { contentType: 'image/png', body: PIXEL },
+  more: Partial<TauriMock> = {},
+) {
+  await serveImages(page, photoImage);
+  await startViewer(page, id, mode, more);
+}
+
+/** Opens the viewer on photo `id`, with the images already served. */
+async function startViewer(
+  page: Page,
+  id: number,
+  mode: 'series' | 'all',
+  more: Partial<TauriMock> = {},
+) {
   await mockTauri(page, {
     pickedFolder: null,
     scanProgress: [],
@@ -135,13 +152,16 @@ test('keeps the step buttons in place between series and single photos', async (
 });
 
 test('shows a spinner while a photo is slow to load', async ({ page }) => {
-  await openViewer(page, 1, 'all');
+  await serveImages(page, { contentType: 'image/png', body: PIXEL });
   let release: () => void = () => {};
   const slow = new Promise<void>((resolve) => (release = resolve));
+  // Held before the viewer starts: it fetches the next photo ahead, and a
+  // copy fetched before the hold would show at once, without a spinner.
   await page.route('http://photo.localhost/2**', async (route) => {
     await slow;
     await route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL });
   });
+  await startViewer(page, 1, 'all');
 
   await page.getByRole('button', { name: 'Następne zdjęcie' }).click();
 
