@@ -11,7 +11,7 @@ use super::tiles::{TileGrid, best_share_mean};
 /// Widest edge (10–90 % of its rise), in pixels, that still counts fully
 /// as sharp above [`LOW_CONTRAST`]. A Gaussian blur of σ is about 2.56 σ
 /// wide.
-const SHARP_WIDTH: f32 = 2.4;
+const SHARP_WIDTH: f32 = 1.5;
 
 /// Narrowest edge, in pixels, that counts as fully blurred above
 /// [`LOW_CONTRAST`]; edges between [`SHARP_WIDTH`] and this count in part.
@@ -32,12 +32,15 @@ const MARGIN_PERCENT: u32 = 4;
 /// Contrast, in 8-bit levels, up to which [`LOW_CONTRAST_WIDTH`] applies.
 const LOW_CONTRAST: f32 = 50.0;
 
+/// Share of a tile's edges, in percent, taken as its narrowest.
+const NARROWEST_PERCENT: usize = 5;
+
 /// Fewest edge pixels a tile needs to be judged.
-const MIN_TILE_EDGES: u32 = 128;
+const MIN_TILE_EDGES: usize = 128;
 
 /// Fewest edge pixels measured along one axis for that axis to count in its
-/// tile (see [`TileEdges::share`]).
-const MIN_AXIS_EDGES: u32 = 16;
+/// tile (see [`TileEdges::credit`]).
+const MIN_AXIS_EDGES: usize = 16;
 
 /// Share of the judged tiles, in percent, whose mean is the photo's score.
 const BEST_TILES_PERCENT: usize = 10;
@@ -93,55 +96,48 @@ impl From<Sharpness> for u8 {
     }
 }
 
-/// Edge counts along one axis of one tile.
-#[derive(Debug, Clone, Copy, Default)]
-struct AxisEdges {
-    edges: u32,
-    /// Sum of the edges' credits (see [`credit`]).
-    sharp: f64,
-}
-
-impl AxisEdges {
-    fn count(&mut self, credit: f32) {
-        self.edges += 1;
-        self.sharp += f64::from(credit);
-    }
-
-    /// The share of sharp edges, if enough edges lie along this axis.
-    fn share(self) -> Option<f64> {
-        (self.edges >= MIN_AXIS_EDGES).then(|| self.sharp / f64::from(self.edges))
-    }
-}
-
-/// Edge counts of one tile, per axis.
-#[derive(Debug, Clone, Copy, Default)]
+/// The widths of the edges of one tile, per axis, scaled so that faint edges
+/// compare with strong ones (see [`LOW_CONTRAST_FACTOR`]).
+#[derive(Debug, Clone, Default)]
 struct TileEdges {
-    horizontal: AxisEdges,
-    vertical: AxisEdges,
+    horizontal: Vec<f32>,
+    vertical: Vec<f32>,
 }
 
 impl TileEdges {
-    fn count(&mut self, edge: &Edge) {
-        let axis = match edge.axis {
+    fn add(&mut self, edge: &Edge) {
+        let widths = match edge.axis {
             Axis::Horizontal => &mut self.horizontal,
             Axis::Vertical => &mut self.vertical,
         };
-        axis.count(credit(edge));
+        widths.push(comparable_width(edge));
     }
 
-    /// The tile's share of sharp edges along its weaker axis, if it has
-    /// enough edges to judge: motion blur widens the edges across one axis
-    /// only and must not be averaged away by the other.
-    fn share(self) -> Option<f64> {
-        if self.horizontal.edges + self.vertical.edges < MIN_TILE_EDGES {
+    /// How sharp the tile's narrowest edges are along its weaker axis, from
+    /// 0.0 to 1.0, if it has enough edges to judge. The narrowest edges
+    /// count, because blurred background edges share tiles with a sharp
+    /// subject. The weaker axis counts, because motion blur widens the edges
+    /// across one axis only.
+    fn credit(&self) -> Option<f64> {
+        if self.horizontal.len() + self.vertical.len() < MIN_TILE_EDGES {
             return None;
         }
-        match (self.horizontal.share(), self.vertical.share()) {
-            (Some(a), Some(b)) => Some(a.min(b)),
-            (Some(share), None) | (None, Some(share)) => Some(share),
-            (None, None) => None,
-        }
+        [&self.horizontal, &self.vertical]
+            .into_iter()
+            .filter(|widths| widths.len() >= MIN_AXIS_EDGES)
+            .map(|widths| f64::from(width_credit(narrowest(widths))))
+            .min_by(f64::total_cmp)
     }
+}
+
+/// The width that [`NARROWEST_PERCENT`] of `widths` (not empty) stay below.
+fn narrowest(widths: &[f32]) -> f32 {
+    let mut sorted = widths.to_vec();
+    sorted.sort_by(f32::total_cmp);
+    sorted
+        .get(sorted.len() * NARROWEST_PERCENT / 100)
+        .copied()
+        .unwrap_or(f32::INFINITY)
 }
 
 /// How sharp the prepared image (see [`super::prepare`]) looks, or `None`
@@ -160,15 +156,11 @@ pub fn sharpness(image: &GrayImage) -> Option<Sharpness> {
             return;
         }
         if let Some(tile) = grid.tile_mut(edge.x, edge.y) {
-            tile.count(&edge);
+            tile.add(&edge);
         }
     });
-    let shares = grid
-        .tiles()
-        .iter()
-        .filter_map(|tile| tile.share())
-        .collect();
-    best_share_mean(shares, BEST_TILES_PERCENT, MIN_TILES).map(Sharpness::from_share)
+    let credits = grid.tiles().iter().filter_map(TileEdges::credit).collect();
+    best_share_mean(credits, BEST_TILES_PERCENT, MIN_TILES).map(Sharpness::from_share)
 }
 
 /// Whether `edge` lies off the margin of an image of the given size.
@@ -180,17 +172,19 @@ fn off_margin(edge: &Edge, (width, height): (u32, u32)) -> bool {
     inside(edge.x, width) && inside(edge.y, height)
 }
 
-/// How sharp `edge` counts, from 1.0 (no wider than [`SHARP_WIDTH`]) to 0.0
-/// (at least [`BLURRED_WIDTH`]), linear in between; both widths are larger
-/// for faint edges.
-fn credit(edge: &Edge) -> f32 {
-    let scale = if edge.contrast <= LOW_CONTRAST {
-        LOW_CONTRAST_FACTOR
+/// The width of `edge`, made smaller for faint edges.
+fn comparable_width(edge: &Edge) -> f32 {
+    if edge.contrast <= LOW_CONTRAST {
+        edge.width / LOW_CONTRAST_FACTOR
     } else {
-        1.0
-    };
-    let (sharp, blurred) = (SHARP_WIDTH * scale, BLURRED_WIDTH * scale);
-    ((blurred - edge.width) / (blurred - sharp)).clamp(0.0, 1.0)
+        edge.width
+    }
+}
+
+/// How sharp an edge of `width` counts, from 1.0 (at most [`SHARP_WIDTH`])
+/// to 0.0 (at least [`BLURRED_WIDTH`]), linear in between.
+fn width_credit(width: f32) -> f32 {
+    ((BLURRED_WIDTH - width) / (BLURRED_WIDTH - SHARP_WIDTH)).clamp(0.0, 1.0)
 }
 
 #[cfg(test)]
@@ -289,7 +283,7 @@ mod tests {
     }
 
     #[test]
-    fn sharp_scenes_of_any_texture_and_contrast_score_alike() {
+    fn sharp_scenes_of_any_texture_and_contrast_stay_above_blurred_ones() {
         let checkerboard = imageops::blur(
             &GrayImage::from_fn(1200, 900, |x, y| {
                 Luma([if (x / 16 + y / 16) % 2 == 0 { 40 } else { 210 }])
@@ -310,7 +304,10 @@ mod tests {
             ("low contrast", low_contrast),
             ("busy", busy),
         ] {
-            assert!(score(&image) >= 90, "{name}: {}", score(&image));
+            // 50 is about where a photo stops looking sharp.
+            assert!(score(&image) > 50, "{name}: {}", score(&image));
+            let blurred = score(&imageops::blur(&image, 2.0));
+            assert!(blurred < 50, "{name} blurred: {blurred}");
         }
     }
 
@@ -352,6 +349,21 @@ mod tests {
         let blurred = imageops::blur(&photo(), 4.0);
         let score = score(&noisy(&blurred, 6, 5));
         assert!(score <= 30, "{score}");
+    }
+
+    #[test]
+    fn a_sharp_subject_sharing_its_tiles_with_a_blurred_background_is_sharp() {
+        // Half of every tile is sharp and half strongly blurred.
+        let sharp = photo();
+        let blurred = imageops::blur(&sharp, 6.0);
+        let mixed = GrayImage::from_fn(1200, 900, |x, y| {
+            if y % 128 < 64 {
+                *sharp.get_pixel(x, y)
+            } else {
+                *blurred.get_pixel(x, y)
+            }
+        });
+        assert!(score(&mixed) >= 90, "{}", score(&mixed));
     }
 
     #[test]

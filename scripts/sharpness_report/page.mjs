@@ -20,7 +20,7 @@ const viewerTitle = document.getElementById("viewer-title");
 
 const saved = load();
 const marks = saved.marks ?? {};
-slider.value = String(saved.threshold ?? 40);
+slider.value = String(saved.threshold ?? 50);
 let order = [];
 let current = -1;
 
