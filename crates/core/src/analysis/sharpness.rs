@@ -3,7 +3,7 @@
 //! (edge width as in Marziliano et al. 2002, the just-noticeable blur width
 //! as in CPBD, Narvekar & Karam 2011).
 
-use image::GrayImage;
+use image::{GrayImage, imageops};
 
 use super::edges::{Axis, Edge, find_edges};
 use super::tiles::{TileGrid, best_share_mean};
@@ -11,21 +11,29 @@ use super::tiles::{TileGrid, best_share_mean};
 /// Widest edge (10–90 % of its rise), in pixels, that still counts fully
 /// as sharp above [`LOW_CONTRAST`]. A Gaussian blur of σ is about 2.56 σ
 /// wide.
-const SHARP_WIDTH: f32 = 1.5;
+const SHARP_WIDTH: f32 = 2.4;
 
 /// Narrowest edge, in pixels, that counts as fully blurred above
 /// [`LOW_CONTRAST`]; edges between [`SHARP_WIDTH`] and this count in part.
-const BLURRED_WIDTH: f32 = 6.0;
+const BLURRED_WIDTH: f32 = 4.0;
 
 /// How much wider an edge of at most [`LOW_CONTRAST`] may be for the same
 /// credit: blur is harder to see on faint edges (as in CPBD).
 const LOW_CONTRAST_FACTOR: f32 = 1.4;
 
+/// Blur (σ in pixels) applied before edges are searched: it takes away the
+/// narrow edges of noise and hardly touches real ones.
+const SMOOTHING: f32 = 0.7;
+
+/// Share of the width and height along each side, in percent, whose edges do
+/// not count: frames drawn around a photo are always perfectly sharp.
+const MARGIN_PERCENT: u32 = 4;
+
 /// Contrast, in 8-bit levels, up to which [`LOW_CONTRAST_WIDTH`] applies.
 const LOW_CONTRAST: f32 = 50.0;
 
 /// Fewest edge pixels a tile needs to be judged.
-const MIN_TILE_EDGES: u32 = 32;
+const MIN_TILE_EDGES: u32 = 128;
 
 /// Fewest edge pixels measured along one axis for that axis to count in its
 /// tile (see [`TileEdges::share`]).
@@ -142,7 +150,15 @@ impl TileEdges {
 #[must_use]
 pub fn sharpness(image: &GrayImage) -> Option<Sharpness> {
     let mut grid: TileGrid<TileEdges> = TileGrid::new(image.width(), image.height());
-    find_edges(image, |edge| {
+    // The blur panics on an empty image.
+    if image.is_empty() {
+        return None;
+    }
+    let smoothed = imageops::blur(image, SMOOTHING);
+    find_edges(&smoothed, |edge| {
+        if !off_margin(&edge, image.dimensions()) {
+            return;
+        }
         if let Some(tile) = grid.tile_mut(edge.x, edge.y) {
             tile.count(&edge);
         }
@@ -153,6 +169,15 @@ pub fn sharpness(image: &GrayImage) -> Option<Sharpness> {
         .filter_map(|tile| tile.share())
         .collect();
     best_share_mean(shares, BEST_TILES_PERCENT, MIN_TILES).map(Sharpness::from_share)
+}
+
+/// Whether `edge` lies off the margin of an image of the given size.
+fn off_margin(edge: &Edge, (width, height): (u32, u32)) -> bool {
+    let inside = |at: u32, size: u32| {
+        let margin = size * MARGIN_PERCENT / 100;
+        (margin..size - margin).contains(&at)
+    };
+    inside(edge.x, width) && inside(edge.y, height)
 }
 
 /// How sharp `edge` counts, from 1.0 (no wider than [`SHARP_WIDTH`]) to 0.0
@@ -170,7 +195,7 @@ fn credit(edge: &Edge) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use image::imageops::{self, FilterType};
+    use image::imageops::FilterType;
     use image::{GrayImage, Luma};
 
     use super::*;
@@ -242,7 +267,7 @@ mod tests {
     #[test]
     fn scores_fall_strictly_as_blur_grows() {
         let sharp = photo();
-        let scores: Vec<u8> = [0.0, 1.0, 1.5, 2.0, 2.5]
+        let scores: Vec<u8> = [0.0, 0.5, 1.0, 1.5, 2.0]
             .iter()
             .map(|&sigma| {
                 if sigma == 0.0 {
@@ -327,6 +352,20 @@ mod tests {
         let blurred = imageops::blur(&photo(), 4.0);
         let score = score(&noisy(&blurred, 6, 5));
         assert!(score <= 30, "{score}");
+    }
+
+    #[test]
+    fn a_drawn_frame_does_not_make_a_blurred_photo_sharp() {
+        let blurred = imageops::blur(&photo(), 3.0);
+        let framed = GrayImage::from_fn(1200, 900, |x, y| {
+            let inside = (20..1180).contains(&x) && (20..880).contains(&y);
+            if inside {
+                *blurred.get_pixel(x, y)
+            } else {
+                Luma([255])
+            }
+        });
+        assert!(score(&framed).abs_diff(score(&blurred)) <= 5);
     }
 
     #[test]

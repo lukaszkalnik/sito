@@ -12,7 +12,7 @@ use image::GrayImage;
 const MIN_GRADIENT: f32 = 16.0;
 
 /// Smallest difference, in 8-bit levels, between the two sides of an edge.
-const MIN_CONTRAST: f32 = 20.0;
+const MIN_CONTRAST: f32 = 35.0;
 
 /// Farthest a walk goes from the edge pixel to either side, in pixels.
 const MAX_WALK: usize = 16;
