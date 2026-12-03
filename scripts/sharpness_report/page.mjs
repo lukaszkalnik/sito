@@ -169,7 +169,9 @@ function setMark(mark) {
   save();
   decorate(current);
   renderStats();
-  open(current);
+  // Marking goes on to the next photo; clearing a mark and the last photo stay.
+  const next = mark ? order[order.indexOf(current) + 1] : undefined;
+  open(next ?? current);
 }
 
 slider.addEventListener("input", () => {
