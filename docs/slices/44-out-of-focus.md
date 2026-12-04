@@ -10,7 +10,7 @@ Since 2026-11-07; plan when the slice starts.
 
 Asked by the user on 2026-11-07: Sito marks photos that are out of focus or blurred (missed focus, camera shake, a moving subject), so the user can find and reject them quickly.
 
-[Slice 17](17-sharpness.md) (planned 2026-11-22, extended 2026-12-01) builds the absolute sharpness measure, measures **every photo** of the folder (single photos too, added by the user on 2026-12-01) and shows „Nieostre” in the viewer, plus a mark on series headers where no photo is sharp. This slice adds the mark to grid tiles, dismissing a mark and a view of the marked photos. The app only marks; the user decides.
+[Slice 17](17-sharpness.md) first planned the absolute measure for this; on 2026-12-04 it showed that a hand-made edge-width measure cannot tell sharp from blurred single photos (the score depends on the scene), and slice 17 became a comparison within series. This slice therefore needs a learned model (approach 3 below) for single photos and photos without a sharper neighbour; it can reuse slice 17's analysis pass, store and mark icons. The app only marks; the user decides.
 
 ## Candidate behaviour
 
@@ -45,7 +45,7 @@ This slice is the first of three per-photo marks; [slice 45](45-bad-exposure.md)
 - the view dropdown as a list of views (a discriminated union in the UI, one entry per mark kind), so slices 45 and 46 only add their entries. Whether there is one view per kind or one „Oznaczone” view with all kinds is decided when planning (one per kind keeps the dropdown long but each review focused). Other views could join it later, e.g. accepted photos ([slice 32](32-accept-photo.md)) or rejected ones ([slice 16](16-show-rejected.md)).
   [Slice 48](48-compact-toolbar.md) built this dropdown („Widok”, `ViewPicker.tsx`) from `VIEW_LABELS` in `ui/src/features/timeline/views.ts`, a `Record<TimelineMode, …>`: this slice adds its mode to `TimelineMode` (`layout.ts`) and one entry there, and TypeScript requires it. `TimelineMode` is still a string union; once a view needs data (a mark kind), turn it into a discriminated union with a `kind`.
 
-Slice 17 already builds the measure, the background pass, the cached scores and the viewer mark for every photo (see its Code section); this slice adds the grid badge, dismissing and the view on top.
+Slice 17 builds the background pass, the cached values and marks on grid tiles and in the viewer for photos of series (see its Code section); this slice adds a learned per-photo measure, dismissing and the view on top.
 
 ## Try
 
