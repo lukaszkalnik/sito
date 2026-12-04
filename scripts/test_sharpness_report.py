@@ -61,22 +61,14 @@ class ReportTest(unittest.TestCase):
         self.assertEqual([m["score"] for m in measured], [73, None])
         self.assertEqual(measured[1]["unjudged"], "no_edges")
 
-    def test_the_report_has_thumbnails_sources_and_safe_data(self) -> None:
+    def test_the_report_has_thumbnails_and_safe_data(self) -> None:
         self.photo("a.jpg")
         self.photo("sub/b.jpg")
-        (self.folder / "sources.json").write_text(
-            json.dumps({"photos": [{"file": "a.jpg", "title": "</script><b>x", "author": "A"}]}),
-            encoding="utf-8",
-        )
         measured = sharpness_report.parse_lines(
             [line(str(self.folder / "a.jpg"), 80), line(str(self.folder / "sub/b.jpg"), 20)],
             self.folder,
         )
-        photos = sharpness_report.build_photos(
-            self.folder, measured, sharpness_report.read_sources(self.folder)
-        )
-        self.assertEqual(photos[0].source["author"], "A")
-        self.assertIsNone(photos[1].source)
+        photos = sharpness_report.build_photos(self.folder, measured)
         self.assertEqual(photos[0].view, "a.jpg")
         self.assertEqual(photos[0].ms, 30)
         for photo in photos:

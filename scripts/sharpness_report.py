@@ -9,9 +9,6 @@ report.html into the folder, with its scripts and thumbnails in
 <folder>/.sharpness-report/. Serve the folder on localhost to open it, e.g.
     python3 -m http.server --bind 127.0.0.1 --directory <folder> 8017
 and open http://127.0.0.1:8017/report.html. The page stays on the machine.
-
-If the folder has a sources.json (the Flickr sample, see flickr_sample.py),
-each photo's title, author, license and page are shown with it.
 """
 
 from __future__ import annotations
@@ -45,7 +42,6 @@ class Photo:
     ms: float
     thumb: str | None
     view: str
-    source: dict | None
 
 
 def parse_lines(lines: list[str], folder: Path) -> list[dict]:
@@ -106,7 +102,7 @@ def thumbnail(folder: Path, file: str, edge: int) -> str | None:
     return target.relative_to(folder).as_posix()
 
 
-def build_photos(folder: Path, measured: list[dict], sources: dict[str, dict]) -> list[Photo]:
+def build_photos(folder: Path, measured: list[dict]) -> list[Photo]:
     photos = []
     for entry in measured:
         file = entry["file"]
@@ -125,24 +121,14 @@ def build_photos(folder: Path, measured: list[dict], sources: dict[str, dict]) -
                 ms=round(entry["decode_ms"] + entry["measure_ms"]),
                 thumb=thumb,
                 view=view,
-                source=sources.get(file),
             )
         )
     return photos
 
 
-def read_sources(folder: Path) -> dict[str, dict]:
-    path = folder / "sources.json"
-    if not path.exists():
-        return {}
-    return {
-        entry["file"]: entry for entry in json.loads(path.read_text(encoding="utf-8"))["photos"]
-    }
-
-
 def page(folder: Path, photos: list[Photo]) -> str:
     data = {"folder": str(folder), "photos": [asdict(photo) for photo in photos]}
-    # Escaped so no title can end the script element early.
+    # Escaped so no file name can end the script element early.
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     template = (ASSETS / "report.html").read_text(encoding="utf-8")
     return template.replace("__DATA__", payload)
@@ -164,7 +150,7 @@ def main() -> None:
     args = parser.parse_args()
     folder = args.folder.expanduser().resolve()
     measured = measure(folder)
-    photos = build_photos(folder, measured, read_sources(folder))
+    photos = build_photos(folder, measured)
     report = write_report(folder, photos)
     print(f"{len(photos)} photos: {report}")
 

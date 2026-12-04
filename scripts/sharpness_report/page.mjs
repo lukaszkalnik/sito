@@ -132,19 +132,9 @@ function open(index) {
   current = index;
   const photo = photos[index];
   viewerImg.src = photo.view;
-  const source = photo.source;
-  const parts = [
+  viewerTitle.replaceChildren(
     `${photo.score ?? photo.unjudged ?? "–"} · ${photo.file} · ${photo.taken_at}`,
-  ];
-  viewerTitle.replaceChildren(parts[0]);
-  if (source) {
-    const link = document.createElement("a");
-    link.href = source.page;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.textContent = `„${source.title}”, ${source.author}, ${source.license}`;
-    viewerTitle.append(" · ", link);
-  }
+  );
   for (const button of viewer.querySelectorAll("[data-mark]")) {
     button.setAttribute(
       "aria-pressed",
