@@ -78,3 +78,21 @@ Small TIFFs (40×30), written by `scripts/make-fixtures.py`.
 | `no-date.tif` | RGB without any date |
 | `two-pages.tif` | page 1 40×30 red, page 2 60×20 blue |
 | `broken.tif` | the first 60 bytes of `rgb8_orientation-6.tif` |
+
+## `sharpness/`
+
+Series for the sharpness measure, written by `scripts/make-sharpness-fixtures.py`:
+
+```bash
+uv run --with scikit-image --with pillow --with piexif scripts/make-sharpness-fixtures.py
+```
+
+Each series is a sample photo of scikit-image enlarged to 1200 px on its long edge (the measure needs at least 1024 px), with copies made from it, saved as JPEG (quality 88). All have camera `Sito Fixture`; the shots of a series are one second apart (`DateTimeOriginal` from the time below), the series five minutes apart, so each is one series at the default gap.
+
+| Series | Source | License | First shot | Copies |
+|---|---|---|---|---|
+| `astronaut_*` | `skimage.data.astronaut`: Eileen Collins, NASA Great Images | public domain | 2024-06-01 12:00:00 | `0-original`, `1-sigma0.5`, `2-sigma1`, `3-sigma2`, `4-sigma4` (Gaussian blur of that σ in pixels), `5-motion` (horizontal motion blur over 9 px), `6-noisy` (Gaussian noise of σ 6 levels) |
+| `coffee_*` | `skimage.data.coffee`: Rachel Michetti, courtesy of Pikolo Espresso Bar | CC0 | 2024-06-01 12:05:00 | the same seven |
+| `rocket_*` | `skimage.data.rocket`: DSCOVR launch on Falcon 9, SpaceX | public domain | 2024-06-01 12:10:00 | `0-original`, `1-sigma0.5`, `2-sigma0.5-noisy` |
+
+Expected (`crates/core/tests/sharpness.rs`): in the first two series the original and the noisy copy are the sharpest (within the tie tolerance 1.05), `3-sigma2`, `4-sigma4` and `5-motion` at least 1.35 times as wide (clearly less sharp), `1-sigma0.5` and `2-sigma1` below that; in the rocket series no photo reaches 1.35.
