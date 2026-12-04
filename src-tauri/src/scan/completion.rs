@@ -11,6 +11,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use super::photo_cache::{Pending, PhotoCacheState};
 use super::state::{AppState, Generation};
 use super::{SCAN_REFRESHED, ScanSummaryDto};
+use crate::analysis;
 use crate::cache_settings::gate::CacheGate;
 use crate::reject::TIMELINE_CHANGED;
 use crate::throttle::Throttle;
@@ -39,16 +40,18 @@ pub struct CompletingDto {
 }
 
 /// Reads the pending EXIF of the photos of `root` (shown as scan `scan_id`)
-/// on a blocking thread, updating that scan as it goes. Stops when another
-/// folder is opened after `generation`, so the two do not share the disk,
-/// and when the cache is to be moved or emptied (which starts it again
-/// afterwards); the photos not read yet stay pending in the cache.
+/// on a blocking thread, updating that scan as it goes, then lets the
+/// analysis pass start. Stops when another folder is opened after
+/// `generation`, so the two do not share the disk, and when the cache is to
+/// be moved or emptied (which starts it again afterwards); the photos not
+/// read yet stay pending in the cache.
 pub fn complete_in_background(app: AppHandle, root: PathBuf, scan_id: u64, generation: Generation) {
     tauri::async_runtime::spawn_blocking(move || {
         let gate = app.state::<CacheGate>();
         let _share = gate.work();
         let pending = app.state::<PhotoCacheState>().pending(&root);
         if pending.photos.is_empty() {
+            analysis::ready(&app, scan_id, generation);
             return;
         }
         log::info!(
@@ -112,6 +115,7 @@ fn complete(app: &AppHandle, pending: &Pending, scan_id: u64, generation: Genera
     match completion {
         Completion::Finished if state.update_photos(scan_id, &unapplied) => {
             announce_finished(app, scan_id);
+            analysis::ready(app, scan_id, generation);
         }
         // Stopped for the cache: what was read is cached and no longer
         // pending, so a pass started again would leave it out of the shown

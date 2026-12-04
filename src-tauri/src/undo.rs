@@ -9,6 +9,7 @@ use sito_core::actions::{Rejections, Undoable};
 use sito_core::series::DEFAULT_MAX_GAP;
 use tauri::{AppHandle, Manager, State};
 
+use crate::analysis;
 use crate::error::{CommandError, off_main_thread};
 use crate::reject::{
     Actions, ActionsState, RestoredDto, TIMELINE_CHANGED, announce, log_failed, restore_rejection,
@@ -60,6 +61,7 @@ pub async fn undo(
         let undone = undo_in(scan, &actions, max_gap)?;
         if undone.is_some() {
             announce(&app, TIMELINE_CHANGED);
+            analysis::wake(&app);
         }
         Ok(undone)
     })

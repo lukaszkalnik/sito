@@ -4,6 +4,7 @@
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use sito_core::analysis::Measurement;
 use sito_core::photo_cache::{CacheError, PhotoCache, SharedCache};
 use sito_core::scan::ScanError;
 use sito_core::timeline::{self, CachedScan, Photo, ReadMode, Timeline, TimelineProgress};
@@ -120,6 +121,42 @@ impl PhotoCacheState {
         if let Err(err) = cache.store(photos) {
             // They are read again next time.
             log::warn!("cannot cache {} photos: {err}", photos.len());
+        }
+    }
+
+    /// The stored measurement of each of `photos` (same order, `None` for
+    /// one not measured); `None` without a cache or when it cannot be read.
+    pub fn measurements(&self, photos: &[&Photo]) -> Option<Vec<Option<Measurement>>> {
+        let cache = self.lock();
+        cache
+            .as_ref()?
+            .measurements(photos)
+            .map_err(|err| log::warn!("cannot read measurements: {err}"))
+            .ok()
+    }
+
+    /// Stores the measurements `results`; `false` without a cache or when
+    /// they cannot be stored.
+    pub fn store_measurements(&self, results: &[(&Photo, Measurement)]) -> bool {
+        let mut cache = self.lock();
+        let Some(cache) = cache.as_mut() else {
+            return false;
+        };
+        cache
+            .store_measurements(results)
+            .map_err(|err| log::warn!("cannot store {} measurements: {err}", results.len()))
+            .is_ok()
+    }
+
+    /// Removes the measurements of photos the cache no longer knows.
+    pub fn clean_measurements(&self) {
+        let mut cache = self.lock();
+        let Some(cache) = cache.as_mut() else {
+            return;
+        };
+        match cache.clean_measurements() {
+            Ok(removed) => log::info!("removed {removed} measurements of unknown photos"),
+            Err(err) => log::warn!("cannot clean the measurements: {err}"),
         }
     }
 

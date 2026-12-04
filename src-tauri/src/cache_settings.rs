@@ -11,6 +11,7 @@ use sito_core::actions::ActionLog;
 use sito_core::cache_dir::{self, CacheLocation};
 use tauri::{AppHandle, Manager, State};
 
+use crate::analysis;
 use crate::error::off_main_thread;
 use crate::reject::Actions;
 use crate::scan::photo_cache::PhotoCacheState;
@@ -254,11 +255,19 @@ pub async fn clear_thumbnails(app: AppHandle) -> Result<(), CacheError> {
 pub async fn clear_photo_data(app: AppHandle) -> Result<(), CacheError> {
     off_main_thread(move || {
         let gate = app.state::<CacheGate>();
-        let _whole = gate.exclusive()?;
-        app.state::<PhotoCacheState>().clear().map_err(|err| {
-            log::warn!("cannot empty the photo cache: {err}");
-            CacheError::Internal
-        })
+        let cleared = gate
+            .exclusive()
+            .map_err(CacheError::from)
+            .and_then(|_whole| {
+                app.state::<PhotoCacheState>().clear().map_err(|err| {
+                    log::warn!("cannot empty the photo cache: {err}");
+                    CacheError::Internal
+                })
+            });
+        // The analysis pass stopped for the emptying (also for one refused
+        // as busy); it measures the series again.
+        analysis::wake(&app);
+        cleared
     })
     .await?
 }

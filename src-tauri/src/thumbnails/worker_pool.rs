@@ -5,6 +5,7 @@
 
 use std::collections::VecDeque;
 use std::fmt;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread;
 
@@ -14,6 +15,8 @@ type Job = Box<dyn FnOnce() + Send>;
 struct Shared {
     jobs: Mutex<VecDeque<Job>>,
     ready: Condvar,
+    /// Jobs queued or running.
+    unfinished: AtomicUsize,
 }
 
 /// Worker threads taking jobs in the order they were queued.
@@ -46,12 +49,28 @@ impl WorkerPool {
 
     /// Queues `job`; it runs after every job queued earlier.
     pub fn spawn(&self, job: impl FnOnce() + Send + 'static) {
+        // Counted before the job is queued, so it is never finished first.
+        self.shared.unfinished.fetch_add(1, Ordering::SeqCst);
         self.shared
             .jobs
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push_back(Box::new(job));
         self.shared.ready.notify_one();
+    }
+
+    /// Whether no job is queued or running.
+    pub fn is_idle(&self) -> bool {
+        self.shared.unfinished.load(Ordering::SeqCst) == 0
+    }
+}
+
+/// Counts a job as finished when dropped, also if the job panicked.
+struct Finished<'a>(&'a AtomicUsize);
+
+impl Drop for Finished<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
@@ -69,6 +88,7 @@ fn work(shared: &Shared) {
                     .unwrap_or_else(PoisonError::into_inner);
             }
         };
+        let _finished = Finished(&shared.unfinished);
         job();
     }
 }
@@ -108,6 +128,24 @@ mod tests {
         }
 
         assert_eq!(*order.lock().unwrap(), [1, 2, 3]);
+    }
+
+    #[test]
+    fn the_pool_is_busy_until_every_job_has_run() {
+        let pool = WorkerPool::new(1, "test").unwrap();
+        assert!(pool.is_idle());
+        let (release, gate) = mpsc::channel::<()>();
+        pool.spawn(move || gate.recv().unwrap());
+        pool.spawn(|| {});
+        assert!(!pool.is_idle());
+
+        release.send(()).unwrap();
+
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while !pool.is_idle() {
+            assert!(std::time::Instant::now() < deadline, "the pool stays busy");
+            thread::yield_now();
+        }
     }
 
     #[test]

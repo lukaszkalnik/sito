@@ -55,6 +55,11 @@ impl Thumbnails {
             .clone()
     }
 
+    /// Whether no thumbnail is waiting to be rendered or being rendered.
+    pub fn is_idle(&self) -> bool {
+        self.pool.is_idle()
+    }
+
     /// Uses the thumbnail cache in `dir` from now on.
     pub fn move_to(&self, dir: PathBuf) {
         *self.cache.write().unwrap_or_else(PoisonError::into_inner) = ThumbnailCache::new(dir);

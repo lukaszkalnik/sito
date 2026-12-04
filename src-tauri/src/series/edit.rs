@@ -13,6 +13,7 @@ use sito_core::series::{
 };
 use tauri::{AppHandle, Manager};
 
+use crate::analysis;
 use crate::error::{CommandError, off_main_thread};
 use crate::reject::{Actions, TIMELINE_CHANGED, announce, file_name, log_failed};
 use crate::scan::state::{AppState, Scan};
@@ -101,6 +102,7 @@ pub async fn edit_series(
         let scan = scan.as_mut().ok_or(CommandError::SeriesChanged)?;
         let edited = edit_in(scan, actions.log()?, edit, max_gap)?;
         announce(&app, TIMELINE_CHANGED);
+        analysis::wake(&app);
         Ok(edited)
     })
     .await?

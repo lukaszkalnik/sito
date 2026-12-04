@@ -9,6 +9,7 @@ use serde::Serialize;
 use sito_core::series::{DEFAULT_MAX_GAP, Grouping, SeriesKind, SeriesLabel, SeriesRange};
 use tauri::{AppHandle, Manager};
 
+use crate::analysis;
 use crate::error::{CommandError, off_main_thread};
 use crate::scan::state::AppState;
 
@@ -96,14 +97,16 @@ impl From<&Grouping> for GroupingDto {
 
 /// Returns the series of the last finished scan (none without a scan) and
 /// the order to show its photos in. A camera's photos at most
-/// `max_gap_seconds` apart form a series; `None` uses the default gap. Found
-/// off the main thread, as for the timeline.
+/// `max_gap_seconds` apart form a series; `None` uses the default gap, which
+/// the analysis pass then works at too. Found off the main thread, as for
+/// the timeline.
 #[tauri::command]
 pub async fn get_series(
     max_gap_seconds: Option<u32>,
     app: AppHandle,
 ) -> Result<GroupingDto, CommandError> {
     let max_gap = max_gap_seconds.map_or(DEFAULT_MAX_GAP, |s| Duration::from_secs(s.into()));
+    analysis::set_gap(&app, max_gap);
     off_main_thread(move || {
         cached_series(&app.state::<AppState>(), max_gap)
             .map(|grouping| GroupingDto::from(grouping.as_ref()))

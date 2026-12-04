@@ -1,6 +1,7 @@
 //! Thin Tauri layer: exposes `sito-core` to the UI as commands and events.
 
 mod accept;
+mod analysis;
 mod cache_settings;
 mod drive;
 mod error;
@@ -54,6 +55,7 @@ pub fn run() -> tauri::Result<()> {
         .manage(update::UpdateState::default())
         .manage(missing::Reported::default())
         .manage(cache_settings::gate::CacheGate::default())
+        .manage(analysis::AnalysisState::default())
         .setup(|app| setup(app))
         .run(tauri::generate_context!())
 }
@@ -76,6 +78,7 @@ fn with_commands(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::W
         accept::accept_photo,
         accept::unaccept_photo,
         accept::get_accepted_ids,
+        analysis::prioritize_analysis,
         update::check_for_update,
         update::install_update,
         update::open_release_page,
@@ -123,8 +126,8 @@ fn with_e2e_driver(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri:
 }
 
 /// Registers the logger, opens the action log and the caches (where the
-/// settings in the log put them), loads the language, and shows the main
-/// window with its menu.
+/// settings in the log put them), loads the language, starts the analysis
+/// pass, and shows the main window with its menu.
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     if cfg!(debug_assertions) {
         app.handle().plugin(
@@ -148,6 +151,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(cache);
     app.manage(language::LanguageState::load(log.as_ref()));
     app.manage(reject::Actions::new(log));
+    analysis::start(app.handle().clone());
     // The main window is created hidden from the config.
     if let Some(main) = app.get_webview_window("main") {
         // Without the menu the app still works; only the licenses are out of reach.
