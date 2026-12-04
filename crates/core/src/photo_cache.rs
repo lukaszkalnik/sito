@@ -113,6 +113,7 @@ impl PhotoCache {
             "CREATE INDEX IF NOT EXISTS photos_by_identity ON photos (size, mtime_ns)",
             [],
         )?;
+        crate::analysis::store::init(&conn)?;
         Ok(Self { conn })
     }
 
@@ -304,15 +305,27 @@ impl PhotoCache {
         Ok(())
     }
 
-    /// Removes every cached photo and gives the freed space back to the
-    /// system; every folder is then read in full on its next scan.
+    /// Removes every cached photo and every analysis result, and gives the
+    /// freed space back to the system; every folder is then read in full on
+    /// its next scan and its photos measured again.
     ///
     /// # Errors
     ///
     /// Returns an error if the cache cannot be written.
     pub fn clear(&mut self) -> Result<(), CacheError> {
-        self.conn.execute_batch("DELETE FROM photos; VACUUM;")?;
+        self.conn
+            .execute_batch("DELETE FROM photos; DELETE FROM analysis; VACUUM;")?;
         Ok(())
+    }
+
+    /// The connection, for the tables kept by other modules.
+    pub(crate) fn connection(&self) -> &Connection {
+        &self.conn
+    }
+
+    /// The connection, for writing the tables kept by other modules.
+    pub(crate) fn connection_mut(&mut self) -> &mut Connection {
+        &mut self.conn
     }
 }
 
@@ -404,7 +417,7 @@ fn source_from_code(code: &str) -> Option<TimeSource> {
     .find(|&source| source_code(source) == code)
 }
 
-fn to_nanos(time: SystemTime) -> Option<i64> {
+pub(crate) fn to_nanos(time: SystemTime) -> Option<i64> {
     let since = time.duration_since(UNIX_EPOCH).ok()?;
     i64::try_from(since.as_nanos()).ok()
 }
