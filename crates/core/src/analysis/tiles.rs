@@ -1,4 +1,4 @@
-//! A grid of square tiles over an image, and the photo score taken from its
+//! A grid of square tiles over an image, and the photo value taken from its
 //! best tiles: a measure is judged per tile, so the part of the photo that
 //! is in focus decides, not a blurred background or a plain sky.
 
@@ -43,22 +43,22 @@ impl<T> TileGrid<T> {
     }
 }
 
-/// The mean of the best `best_percent` % of `scores` (at least one), or
-/// `None` with fewer than `min_tiles` scores.
-pub(crate) fn best_share_mean(
-    mut scores: Vec<f64>,
-    best_percent: usize,
+/// The mean of the lowest `share_percent` % of `values` (at least one), or
+/// `None` with fewer than `min_tiles` values.
+pub(crate) fn lowest_share_mean(
+    mut values: Vec<f64>,
+    share_percent: usize,
     min_tiles: usize,
 ) -> Option<f64> {
-    if scores.is_empty() || scores.len() < min_tiles {
+    if values.is_empty() || values.len() < min_tiles {
         return None;
     }
-    scores.sort_by(|a, b| b.total_cmp(a));
-    let count = (scores.len() * best_percent)
+    values.sort_by(f64::total_cmp);
+    let count = (values.len() * share_percent)
         .div_ceil(100)
-        .clamp(1, scores.len());
-    let best = scores.get(..count)?;
-    let sum: f64 = best.iter().sum();
+        .clamp(1, values.len());
+    let lowest = values.get(..count)?;
+    let sum: f64 = lowest.iter().sum();
     Some(sum / f64::from(u32::try_from(count).ok()?))
 }
 
@@ -85,19 +85,19 @@ mod tests {
     }
 
     #[test]
-    fn the_best_tenth_decides() {
-        let scores: Vec<f64> = (0..20).map(f64::from).collect();
-        assert_eq!(best_share_mean(scores, 10, 1), Some(18.5));
+    fn the_lowest_tenth_decides() {
+        let values: Vec<f64> = (0..20).rev().map(f64::from).collect();
+        assert_eq!(lowest_share_mean(values, 10, 1), Some(0.5));
     }
 
     #[test]
     fn at_least_one_tile_counts() {
-        assert_eq!(best_share_mean(vec![0.2, 0.9, 0.5], 10, 1), Some(0.9));
+        assert_eq!(lowest_share_mean(vec![0.9, 0.2, 0.5], 10, 1), Some(0.2));
     }
 
     #[test]
-    fn too_few_tiles_give_no_score() {
-        assert_eq!(best_share_mean(vec![0.5; 3], 10, 4), None);
-        assert_eq!(best_share_mean(Vec::new(), 10, 0), None);
+    fn too_few_tiles_give_no_value() {
+        assert_eq!(lowest_share_mean(vec![0.5; 3], 10, 4), None);
+        assert_eq!(lowest_share_mean(Vec::new(), 10, 0), None);
     }
 }

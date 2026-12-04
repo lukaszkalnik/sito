@@ -9,4 +9,4 @@ pub mod sharpness;
 mod tiles;
 
 pub use prepare::{MEASURE_EDGE, MIN_MEASURE_EDGE, PrepareError, normalise, prepare};
-pub use sharpness::{Sharpness, SharpnessOutOfRange, sharpness};
+pub use sharpness::{EdgeWidth, edge_width};

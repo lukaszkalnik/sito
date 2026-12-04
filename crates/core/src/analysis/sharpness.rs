@@ -1,24 +1,15 @@
-//! How sharp a photo looks, as an absolute score: how many of its edges are
-//! about as narrow as a sharp edge can be, in the photo's best tiles
-//! (edge width as in Marziliano et al. 2002, the just-noticeable blur width
-//! as in CPBD, Narvekar & Karam 2011).
+//! How sharp a photo looks, as the width of its sharpest edges (edge width
+//! as in Marziliano et al. 2002, faint edges weighted as in CPBD, Narvekar
+//! & Karam 2011). The width depends on the scene as much as on focus, so it
+//! compares photos of the same scene (a series), not photos of any scene.
 
 use image::{GrayImage, imageops};
 
 use super::edges::{Axis, Edge, find_edges};
-use super::tiles::{TileGrid, best_share_mean};
+use super::tiles::{TileGrid, lowest_share_mean};
 
-/// Widest edge (10–90 % of its rise), in pixels, that still counts fully
-/// as sharp above [`LOW_CONTRAST`]. A Gaussian blur of σ is about 2.56 σ
-/// wide.
-const SHARP_WIDTH: f32 = 1.5;
-
-/// Narrowest edge, in pixels, that counts as fully blurred above
-/// [`LOW_CONTRAST`]; edges between [`SHARP_WIDTH`] and this count in part.
-const BLURRED_WIDTH: f32 = 4.0;
-
-/// How much wider an edge of at most [`LOW_CONTRAST`] may be for the same
-/// credit: blur is harder to see on faint edges (as in CPBD).
+/// How much wider an edge of at most [`LOW_CONTRAST`] may be to count the
+/// same: blur is harder to see on faint edges (as in CPBD).
 const LOW_CONTRAST_FACTOR: f32 = 1.4;
 
 /// Blur (σ in pixels) applied before edges are searched: it takes away the
@@ -29,7 +20,7 @@ const SMOOTHING: f32 = 0.7;
 /// not count: frames drawn around a photo are always perfectly sharp.
 const MARGIN_PERCENT: u32 = 4;
 
-/// Contrast, in 8-bit levels, up to which [`LOW_CONTRAST_WIDTH`] applies.
+/// Contrast, in 8-bit levels, up to which [`LOW_CONTRAST_FACTOR`] applies.
 const LOW_CONTRAST: f32 = 50.0;
 
 /// Share of a tile's edges, in percent, taken as its narrowest.
@@ -39,60 +30,57 @@ const NARROWEST_PERCENT: usize = 5;
 const MIN_TILE_EDGES: usize = 128;
 
 /// Fewest edge pixels measured along one axis for that axis to count in its
-/// tile (see [`TileEdges::credit`]).
+/// tile (see [`TileEdges::width`]).
 const MIN_AXIS_EDGES: usize = 16;
 
-/// Share of the judged tiles, in percent, whose mean is the photo's score.
-const BEST_TILES_PERCENT: usize = 10;
+/// Share of the judged tiles, in percent, whose mean width is the photo's.
+const NARROWEST_TILES_PERCENT: usize = 10;
 
-/// Fewest judged tiles a photo needs to get a score.
+/// Fewest judged tiles a photo needs to get a width.
 const MIN_TILES: usize = 4;
 
-/// How sharp a photo looks, from 0 (no sharp edges) to 100 (every edge of
-/// its best tiles sharp). Comparable between photos of any scene.
+/// The width of a photo's sharpest edges, in hundredths of a pixel of the
+/// prepared image (see [`super::prepare`]), from 10 % to 90 % of their
+/// rise: smaller is sharper. A Gaussian blur of σ is about 2.56 σ wide.
+/// Meaningful only against photos of the same scene.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Sharpness(u8);
+pub struct EdgeWidth(u16);
 
-impl Sharpness {
-    /// The score, 0–100.
+impl EdgeWidth {
+    /// The width in hundredths of a pixel.
     #[must_use]
-    pub fn value(self) -> u8 {
+    pub fn hundredths(self) -> u16 {
         self.0
     }
 
-    /// The score for a share of sharp edges from 0.0 to 1.0 (clamped).
-    fn from_share(share: f64) -> Self {
-        let percent = (share.clamp(0.0, 1.0) * 100.0).round();
-        // In 0..=100 after the clamp, so the cast is exact.
+    /// The width in pixels.
+    #[must_use]
+    pub fn pixels(self) -> f32 {
+        f32::from(self.0) / 100.0
+    }
+
+    /// The width of `pixels`, rounded to a hundredth and kept within
+    /// 0–655.35 px.
+    fn from_pixels(pixels: f64) -> Self {
+        let hundredths = (pixels * 100.0).round().clamp(0.0, f64::from(u16::MAX));
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
-            reason = "clamped to 0..=100 above"
+            reason = "clamped to the range of u16 above"
         )]
-        Self(percent as u8)
+        Self(hundredths as u16)
     }
 }
 
-/// A sharpness score above 100.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("sharpness {0} is above 100")]
-pub struct SharpnessOutOfRange(pub u8);
-
-impl TryFrom<u8> for Sharpness {
-    type Error = SharpnessOutOfRange;
-
-    fn try_from(value: u8) -> Result<Self, Self::Error> {
-        if value <= 100 {
-            Ok(Self(value))
-        } else {
-            Err(SharpnessOutOfRange(value))
-        }
+impl From<u16> for EdgeWidth {
+    fn from(hundredths: u16) -> Self {
+        Self(hundredths)
     }
 }
 
-impl From<Sharpness> for u8 {
-    fn from(sharpness: Sharpness) -> Self {
-        sharpness.0
+impl From<EdgeWidth> for u16 {
+    fn from(width: EdgeWidth) -> Self {
+        width.0
     }
 }
 
@@ -113,20 +101,20 @@ impl TileEdges {
         widths.push(comparable_width(edge));
     }
 
-    /// How sharp the tile's narrowest edges are along its weaker axis, from
-    /// 0.0 to 1.0, if it has enough edges to judge. The narrowest edges
-    /// count, because blurred background edges share tiles with a sharp
-    /// subject. The weaker axis counts, because motion blur widens the edges
-    /// across one axis only.
-    fn credit(&self) -> Option<f64> {
+    /// The width of the tile's narrowest edges along its worse axis, if it
+    /// has enough edges to judge. The narrowest edges count, because
+    /// blurred background edges share tiles with a sharp subject. The worse
+    /// axis counts, because motion blur widens the edges across one axis
+    /// only.
+    fn width(&self) -> Option<f64> {
         if self.horizontal.len() + self.vertical.len() < MIN_TILE_EDGES {
             return None;
         }
         [&self.horizontal, &self.vertical]
             .into_iter()
             .filter(|widths| widths.len() >= MIN_AXIS_EDGES)
-            .map(|widths| f64::from(width_credit(narrowest(widths))))
-            .min_by(f64::total_cmp)
+            .map(|widths| f64::from(narrowest(widths)))
+            .max_by(f64::total_cmp)
     }
 }
 
@@ -140,11 +128,12 @@ fn narrowest(widths: &[f32]) -> f32 {
         .unwrap_or(f32::INFINITY)
 }
 
-/// How sharp the prepared image (see [`super::prepare`]) looks, or `None`
-/// if it has too few edges to judge (fog, a clear sky, a plain wall, a tiny
+/// The edge width of the prepared image (see [`super::prepare`]): the mean
+/// width of its [`NARROWEST_TILES_PERCENT`] % sharpest tiles, or `None` if
+/// it has too few edges to judge (fog, a clear sky, a plain wall, a tiny
 /// image).
 #[must_use]
-pub fn sharpness(image: &GrayImage) -> Option<Sharpness> {
+pub fn edge_width(image: &GrayImage) -> Option<EdgeWidth> {
     let mut grid: TileGrid<TileEdges> = TileGrid::new(image.width(), image.height());
     // The blur panics on an empty image.
     if image.is_empty() {
@@ -159,8 +148,8 @@ pub fn sharpness(image: &GrayImage) -> Option<Sharpness> {
             tile.add(&edge);
         }
     });
-    let credits = grid.tiles().iter().filter_map(TileEdges::credit).collect();
-    best_share_mean(credits, BEST_TILES_PERCENT, MIN_TILES).map(Sharpness::from_share)
+    let widths = grid.tiles().iter().filter_map(TileEdges::width).collect();
+    lowest_share_mean(widths, NARROWEST_TILES_PERCENT, MIN_TILES).map(EdgeWidth::from_pixels)
 }
 
 /// Whether `edge` lies off the margin of an image of the given size.
@@ -179,12 +168,6 @@ fn comparable_width(edge: &Edge) -> f32 {
     } else {
         edge.width
     }
-}
-
-/// How sharp an edge of `width` counts, from 1.0 (at most [`SHARP_WIDTH`])
-/// to 0.0 (at least [`BLURRED_WIDTH`]), linear in between.
-fn width_credit(width: f32) -> f32 {
-    ((BLURRED_WIDTH - width) / (BLURRED_WIDTH - SHARP_WIDTH)).clamp(0.0, 1.0)
 }
 
 #[cfg(test)]
@@ -231,8 +214,14 @@ mod tests {
         scene(1200, 900, 30, 220, 7)
     }
 
-    fn score(image: &GrayImage) -> u8 {
-        sharpness(image).expect("judged").value()
+    /// The edge width of `image` in pixels.
+    fn width(image: &GrayImage) -> f32 {
+        edge_width(image).expect("judged").pixels()
+    }
+
+    /// The relative value of `image` against `sharpest`, as the marks use it.
+    fn relative(image: &GrayImage, sharpest: &GrayImage) -> f32 {
+        width(image) / width(sharpest)
     }
 
     /// `image` with every row averaged over `length` pixels: horizontal
@@ -259,69 +248,55 @@ mod tests {
     }
 
     #[test]
-    fn scores_fall_strictly_as_blur_grows() {
+    fn the_width_grows_strictly_with_gaussian_blur() {
         let sharp = photo();
-        let scores: Vec<u8> = [0.0, 0.5, 1.0, 1.5, 2.0]
+        let widths: Vec<f32> = [0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0]
             .iter()
             .map(|&sigma| {
                 if sigma == 0.0 {
-                    score(&sharp)
+                    width(&sharp)
                 } else {
-                    score(&imageops::blur(&sharp, sigma))
+                    width(&imageops::blur(&sharp, sigma))
                 }
             })
             .collect();
-        assert!(scores.windows(2).all(|w| w[0] > w[1]), "{scores:?}");
+        assert!(widths.windows(2).all(|w| w[0] < w[1]), "{widths:?}");
     }
 
     #[test]
-    fn a_sharp_photo_scores_high_and_a_blurred_one_low() {
+    fn the_width_grows_strictly_with_motion_blur() {
         let sharp = photo();
-        assert!(score(&sharp) >= 90, "{}", score(&sharp));
-        assert!(score(&imageops::blur(&sharp, 2.0)) <= 50);
-        assert!(score(&imageops::blur(&sharp, 4.0)) <= 20);
+        let mut widths = vec![width(&sharp)];
+        widths.extend([3, 6, 9, 15].map(|length| width(&motion_blur(&sharp, length))));
+        assert!(widths.windows(2).all(|w| w[0] < w[1]), "{widths:?}");
     }
 
     #[test]
-    fn sharp_scenes_of_any_texture_and_contrast_stay_above_blurred_ones() {
-        let checkerboard = imageops::blur(
-            &GrayImage::from_fn(1200, 900, |x, y| {
-                Luma([if (x / 16 + y / 16) % 2 == 0 { 40 } else { 210 }])
-            }),
-            0.6,
-        );
-        let sparse_lines = imageops::blur(
-            &GrayImage::from_fn(1200, 900, |x, y| {
-                Luma([if x % 90 < 3 || y % 70 < 3 { 30 } else { 200 }])
-            }),
-            0.6,
-        );
-        let low_contrast = scene(1200, 900, 100, 150, 11);
-        let busy = scene(1200, 900, 0, 255, 3);
-        for (name, image) in [
-            ("checkerboard", checkerboard),
-            ("sparse lines", sparse_lines),
-            ("low contrast", low_contrast),
-            ("busy", busy),
-        ] {
-            // 50 is about where a photo stops looking sharp.
-            assert!(score(&image) > 50, "{name}: {}", score(&image));
-            let blurred = score(&imageops::blur(&image, 2.0));
-            assert!(blurred < 50, "{name} blurred: {blurred}");
-        }
+    fn clear_blur_is_well_above_a_drop_threshold() {
+        let sharp = photo();
+        assert!(relative(&imageops::blur(&sharp, 2.0), &sharp) >= 1.5);
+        assert!(relative(&motion_blur(&sharp, 9), &sharp) >= 1.5);
+        assert!(relative(&imageops::blur(&sharp, 0.3), &sharp) < 1.15);
     }
 
     #[test]
-    fn a_sharp_subject_on_a_blurred_background_scores_like_the_subject() {
+    fn contrast_hardly_changes_the_width() {
+        let strong = scene(1200, 900, 30, 220, 17);
+        let faint = scene(1200, 900, 90, 160, 17);
+        let ratio = width(&faint) / width(&strong);
+        assert!((0.85..1.15).contains(&ratio), "{ratio}");
+    }
+
+    #[test]
+    fn a_sharp_subject_on_a_blurred_background_has_the_subjects_width() {
         let sharp = photo();
         let mut image = imageops::blur(&sharp, 4.0);
         let subject = imageops::crop_imm(&sharp, 300, 200, 512, 512).to_image();
         imageops::replace(&mut image, &subject, 300, 200);
         assert!(
-            score(&image) >= score(&sharp) - 5,
-            "{} vs {}",
-            score(&image),
-            score(&sharp)
+            relative(&image, &sharp) < 1.1,
+            "{}",
+            relative(&image, &sharp)
         );
     }
 
@@ -335,20 +310,7 @@ mod tests {
             4.0,
         );
         imageops::replace(&mut image, &subject, 300, 200);
-        assert!(score(&image) >= 80);
-    }
-
-    #[test]
-    fn motion_blur_lowers_the_score() {
-        let sharp = photo();
-        assert!(score(&motion_blur(&sharp, 9)) <= score(&sharp) / 2);
-    }
-
-    #[test]
-    fn noise_does_not_make_a_blurred_photo_sharp() {
-        let blurred = imageops::blur(&photo(), 4.0);
-        let score = score(&noisy(&blurred, 6, 5));
-        assert!(score <= 30, "{score}");
+        assert!(relative(&image, &sharp) < 1.1);
     }
 
     #[test]
@@ -363,11 +325,27 @@ mod tests {
                 *blurred.get_pixel(x, y)
             }
         });
-        assert!(score(&mixed) >= 90, "{}", score(&mixed));
+        assert!(
+            relative(&mixed, &sharp) < 1.1,
+            "{}",
+            relative(&mixed, &sharp)
+        );
     }
 
     #[test]
-    fn a_drawn_frame_does_not_make_a_blurred_photo_sharp() {
+    fn noise_does_not_make_a_blurred_photo_narrow() {
+        let sharp = photo();
+        let blurred = imageops::blur(&sharp, 4.0);
+        let noisy_blurred = noisy(&blurred, 6, 5);
+        assert!(
+            relative(&noisy_blurred, &sharp) >= 1.5,
+            "{}",
+            relative(&noisy_blurred, &sharp)
+        );
+    }
+
+    #[test]
+    fn a_drawn_frame_does_not_make_a_blurred_photo_narrow() {
         let blurred = imageops::blur(&photo(), 3.0);
         let framed = GrayImage::from_fn(1200, 900, |x, y| {
             let inside = (20..1180).contains(&x) && (20..880).contains(&y);
@@ -377,11 +355,12 @@ mod tests {
                 Luma([255])
             }
         });
-        assert!(score(&framed).abs_diff(score(&blurred)) <= 5);
+        let ratio = width(&framed) / width(&blurred);
+        assert!((0.95..1.05).contains(&ratio), "{ratio}");
     }
 
     #[test]
-    fn rotation_does_not_change_the_score() {
+    fn rotation_does_not_change_the_width() {
         // A square of whole tiles, so the rotated tiles cover the same pixels.
         let square = scene(1024, 1024, 30, 220, 13);
         for image in [
@@ -390,30 +369,28 @@ mod tests {
             imageops::blur(&square, 2.0),
         ] {
             let rotated = imageops::rotate90(&image);
-            assert!(
-                score(&image).abs_diff(score(&rotated)) <= 3,
-                "{} vs {}",
-                score(&image),
-                score(&rotated)
-            );
+            let ratio = width(&rotated) / width(&image);
+            assert!((0.97..1.03).contains(&ratio), "{ratio}");
         }
     }
 
     #[test]
-    fn scaling_a_sharp_photo_keeps_it_sharp() {
+    fn scaling_down_a_large_sharp_photo_keeps_it_narrow() {
+        let sharp = photo();
         let large = imageops::resize(
             &scene(2400, 1800, 30, 220, 9),
             2000,
             1500,
             FilterType::Triangle,
         );
-        assert!(score(&large) >= 90, "{}", score(&large));
+        let ratio = width(&large) / width(&sharp);
+        assert!(ratio < 1.15, "{ratio}");
     }
 
     #[test]
-    fn plain_images_have_no_score() {
+    fn plain_images_have_no_width() {
         assert_eq!(
-            sharpness(&GrayImage::from_pixel(1200, 900, Luma([128]))),
+            edge_width(&GrayImage::from_pixel(1200, 900, Luma([128]))),
             None
         );
         let small_square = GrayImage::from_fn(1200, 900, |x, y| {
@@ -424,12 +401,12 @@ mod tests {
             }])
         });
         assert_eq!(
-            sharpness(&small_square),
+            edge_width(&small_square),
             None,
             "its edges fill too few tiles"
         );
         assert_eq!(
-            sharpness(&noisy(&GrayImage::from_pixel(1200, 900, Luma([128])), 3, 1)),
+            edge_width(&noisy(&GrayImage::from_pixel(1200, 900, Luma([128])), 3, 1)),
             None
         );
     }
@@ -437,18 +414,21 @@ mod tests {
     #[test]
     fn tiny_and_odd_images_never_fail() {
         for (w, h) in [(0, 0), (1, 1), (100, 100), (2000, 3), (3, 2000)] {
-            assert_eq!(sharpness(&GrayImage::new(w, h)), None, "{w}×{h}");
+            assert_eq!(edge_width(&GrayImage::new(w, h)), None, "{w}×{h}");
         }
         let panorama = scene(2000, 200, 30, 220, 4);
-        assert!(score(&panorama) >= 90);
+        let ratio = width(&panorama) / width(&photo());
+        assert!(ratio < 1.15, "{ratio}");
     }
 
     #[test]
-    fn scores_are_at_most_100() {
-        assert_eq!(Sharpness::try_from(100).map(u8::from), Ok(100));
-        assert_eq!(Sharpness::try_from(101), Err(SharpnessOutOfRange(101)));
-        assert_eq!(Sharpness::from_share(1.7).value(), 100);
-        assert_eq!(Sharpness::from_share(-0.2).value(), 0);
-        assert_eq!(Sharpness::from_share(0.425).value(), 43);
+    fn widths_convert_between_pixels_and_hundredths() {
+        assert_eq!(EdgeWidth::from_pixels(1.234).hundredths(), 123);
+        assert_eq!(EdgeWidth::from_pixels(1.235_1).hundredths(), 124);
+        assert_eq!(EdgeWidth::from_pixels(-1.0).hundredths(), 0);
+        assert_eq!(EdgeWidth::from_pixels(1e9).hundredths(), u16::MAX);
+        assert!((EdgeWidth::from(250).pixels() - 2.5).abs() < f32::EPSILON);
+        assert_eq!(u16::from(EdgeWidth::from(321)), 321);
+        assert!(EdgeWidth::from(120) < EdgeWidth::from(121));
     }
 }
