@@ -1,16 +1,20 @@
-// The threshold page: sorts the photos into columns as the slider moves,
-// keeps the user's own marks and shows a photo at 100 %.
+// The series page: one row per series, marks „Najostrzejsze” / „Mniej
+// ostre” as the slider moves, the user's own marks, and a photo at 100 %
+// with ←/→ within its series at the same spot.
 import {
   bestThreshold,
-  columnOf,
-  columns,
+  groupSeries,
   mistakes,
+  plural,
   resultText,
+  seriesMarks,
+  spread,
+  wrongFiles,
 } from "./logic.mjs";
 
 const data = JSON.parse(document.getElementById("data").textContent);
-const photos = data.photos;
-const storageKey = `sito-sharpness:${data.folder}`;
+const seriesList = groupSeries(data.photos);
+const storageKey = `sito-sharpness-series:${data.folder}`;
 const slider = document.getElementById("threshold");
 const output = document.getElementById("value");
 const viewer = document.getElementById("viewer");
@@ -20,9 +24,9 @@ const viewerTitle = document.getElementById("viewer-title");
 
 const saved = load();
 const marks = saved.marks ?? {};
-slider.value = String(saved.threshold ?? 50);
-let order = [];
-let current = -1;
+slider.value = String(Math.round((saved.threshold ?? 1.3) * 100));
+// The open photo: its series' index in seriesList and its place in the row.
+let current = null;
 
 function load() {
   try {
@@ -43,10 +47,21 @@ function save() {
   }
 }
 
-const threshold = () => Number(slider.value);
+const threshold = () => Number(slider.value) / 100;
 const name = (file) => file.split("/").pop();
+const PHOTOS = ["zdjęcie", "zdjęcia", "zdjęć"];
+const SERIES = ["seria", "serie", "serii"];
+const relativeText = (photo) =>
+  photo.relative === null ? (photo.unjudged ?? "–") : photo.relative.toFixed(2);
 
-function makeTile(photo, index) {
+function span(className, text = "") {
+  const element = document.createElement("span");
+  element.className = className;
+  element.textContent = text;
+  return element;
+}
+
+function makeTile(photo, seriesIndex, index) {
   const tile = document.createElement("button");
   tile.type = "button";
   tile.className = "tile";
@@ -55,127 +70,159 @@ function makeTile(photo, index) {
   img.loading = "lazy";
   img.alt = "";
   if (photo.thumb) img.src = photo.thumb;
-  const meta = document.createElement("span");
-  meta.className = "meta";
-  const score = document.createElement("span");
-  score.className = "score";
-  score.textContent = photo.score ?? photo.unjudged ?? "–";
-  const label = document.createElement("span");
-  label.className = "name";
-  label.textContent = name(photo.file);
-  meta.append(score, label);
-  const badge = document.createElement("span");
-  badge.className = "badge";
-  tile.append(img, badge, meta);
-  tile.addEventListener("click", () => open(index));
+  const meta = span("meta");
+  const width =
+    photo.edge_width === null ? "" : `${photo.edge_width.toFixed(2)} px`;
+  meta.append(span("score", relativeText(photo)), span("name", width));
+  tile.append(img, span("badge auto"), span("badge own"), meta);
+  tile.addEventListener("click", () => open(seriesIndex, index, "centre"));
   return tile;
 }
 
-const tiles = photos.map(makeTile);
+function makeRow(entry, seriesIndex) {
+  const section = document.createElement("section");
+  section.className = "row";
+  const first = entry.photos[0];
+  const most = spread(entry.photos);
+  const parts = [
+    `Seria ${entry.series}`,
+    first.taken_at,
+    first.camera ?? "aparat nieznany",
+    plural(entry.photos.length, PHOTOS),
+    most === null ? "bez oceny" : `rozrzut ${most.toFixed(2)}`,
+  ];
+  const heading = document.createElement("h2");
+  heading.textContent = parts.join(" · ");
+  const grid = document.createElement("div");
+  grid.className = "grid";
+  const tiles = entry.photos.map((p, i) => makeTile(p, seriesIndex, i));
+  grid.append(...tiles);
+  section.append(heading, grid);
+  return { section, tiles };
+}
 
-function decorate(index) {
-  const photo = photos[index];
-  const tile = tiles[index];
-  const mark = marks[photo.file];
-  const badge = tile.querySelector(".badge");
-  if (mark) {
-    tile.dataset.mark = mark;
-    badge.className = `badge ${mark}`;
-    badge.textContent = mark === "sharp" ? "ostre" : "nieostre";
-  } else {
-    delete tile.dataset.mark;
-    badge.className = "badge";
-    badge.textContent = "";
-  }
-  const wrong =
-    mark && photo.score !== null && columnOf(photo, threshold()) !== mark;
-  tile.toggleAttribute("data-wrong", Boolean(wrong));
+const rows = seriesList.map(makeRow);
+document.getElementById("rows").append(...rows.map((r) => r.section));
+
+const AUTO_LABELS = { sharpest: "Najostrzejsze", less: "Mniej ostre" };
+const OWN_LABELS = { sharp: "S", blurry: "B" };
+
+function decorateTile(tile, photo, autoMark, wrong) {
+  const own = marks[photo.file];
+  const auto = tile.querySelector(".badge.auto");
+  auto.textContent = AUTO_LABELS[autoMark] ?? "";
+  auto.dataset.kind = autoMark ?? "";
+  tile.querySelector(".badge.own").textContent = OWN_LABELS[own] ?? "";
+  if (own) tile.dataset.mark = own;
+  else delete tile.dataset.mark;
+  tile.toggleAttribute("data-wrong", wrong);
+}
+
+function decorateRow(seriesIndex) {
+  const entry = seriesList[seriesIndex];
+  const autoMarks = seriesMarks(entry.photos, threshold());
+  const wrong = wrongFiles([entry], marks, threshold());
+  entry.photos.forEach((photo, i) =>
+    decorateTile(
+      rows[seriesIndex].tiles[i],
+      photo,
+      autoMarks[photo.file],
+      wrong.has(photo.file),
+    ),
+  );
 }
 
 function render() {
-  const t = threshold();
-  output.value = String(t);
-  const sorted = columns(photos, t);
-  const indexOf = new Map(photos.map((p, i) => [p, i]));
-  order = [];
-  for (const column of ["sharp", "blurry", "unjudged"]) {
-    const list = sorted[column].map((p) => indexOf.get(p));
-    document
-      .getElementById(column)
-      .replaceChildren(...list.map((i) => tiles[i]));
-    document.getElementById(`count-${column}`).textContent = `(${list.length})`;
-    order.push(...list);
-  }
-  photos.forEach((_, i) => decorate(i));
+  output.value = threshold().toFixed(2);
+  seriesList.forEach((_, i) => decorateRow(i));
   renderStats();
 }
 
 function renderStats() {
-  const stats = document.getElementById("stats");
-  const marked = Object.keys(marks).length;
-  const best = bestThreshold(photos, marks);
-  const parts = [`${photos.length} zdjęć`, `oznaczone przez Ciebie: ${marked}`];
+  const photoCount = seriesList.reduce((n, s) => n + s.photos.length, 0);
+  const parts = [
+    `${plural(seriesList.length, SERIES)}, ${plural(photoCount, PHOTOS)}`,
+    `oznaczone przez Ciebie: ${Object.keys(marks).length}`,
+  ];
+  const best = bestThreshold(seriesList, marks);
   if (best !== null) {
+    const now = mistakes(seriesList, marks, threshold());
+    parts.push(`błędy przy ${threshold().toFixed(2)}: ${now}`);
     parts.push(
-      `błędy przy ${threshold()}: ${mistakes(photos, marks, threshold())}`,
-    );
-    parts.push(
-      `najmniej błędów przy ${best.threshold} (${best.mistakes} z ${best.of})`,
+      `najmniej błędów przy ${best.threshold.toFixed(2)} (${best.mistakes} z ${best.of})`,
     );
   }
-  stats.replaceChildren(
-    ...parts.flatMap((text, i) => (i ? [" · ", text] : [text])),
-  );
+  document
+    .getElementById("stats")
+    .replaceChildren(
+      ...parts.flatMap((text, i) => (i ? [" · ", text] : [text])),
+    );
 }
 
-function open(index) {
-  current = index;
-  const photo = photos[index];
+// Keeps the spot of the frame when stepping; centres it on a fresh open.
+function open(seriesIndex, index, scroll) {
+  const photo = seriesList[seriesIndex].photos[index];
+  current = { seriesIndex, index };
+  const left = viewerScroll.scrollLeft;
+  const top = viewerScroll.scrollTop;
+  viewerImg.onload = () => {
+    if (scroll === "centre") {
+      viewerScroll.scrollTo(
+        (viewerScroll.scrollWidth - viewerScroll.clientWidth) / 2,
+        (viewerScroll.scrollHeight - viewerScroll.clientHeight) / 2,
+      );
+    } else {
+      viewerScroll.scrollTo(left, top);
+    }
+  };
   viewerImg.src = photo.view;
+  const position = `${index + 1}/${seriesList[seriesIndex].photos.length}`;
   viewerTitle.replaceChildren(
-    `${photo.score ?? photo.unjudged ?? "–"} · ${photo.file} · ${photo.taken_at}`,
+    `${relativeText(photo)} · seria ${seriesList[seriesIndex].series} (${position}) · ${name(photo.file)} · ${photo.taken_at}`,
   );
   for (const button of viewer.querySelectorAll("[data-mark]")) {
-    button.setAttribute(
-      "aria-pressed",
-      String((marks[photo.file] ?? "") === button.dataset.mark),
-    );
+    const pressed = (marks[photo.file] ?? "") === button.dataset.mark;
+    button.setAttribute("aria-pressed", String(pressed));
   }
   if (!viewer.open) viewer.showModal();
-  viewerScroll.scrollTo(0, 0);
 }
 
 function step(delta) {
-  const at = order.indexOf(current);
-  const next = order[at + delta];
-  if (next !== undefined) open(next);
+  if (current === null) return;
+  const next = current.index + delta;
+  if (next < 0 || next >= seriesList[current.seriesIndex].photos.length) return;
+  open(current.seriesIndex, next, "keep");
 }
 
 function setMark(mark) {
-  if (current < 0) return;
-  const file = photos[current].file;
+  if (current === null) return;
+  const { seriesIndex, index } = current;
+  const file = seriesList[seriesIndex].photos[index].file;
   if (mark) marks[file] = mark;
   else delete marks[file];
   save();
-  decorate(current);
+  decorateRow(seriesIndex);
   renderStats();
-  // Marking goes on to the next photo; clearing a mark and the last photo stay.
-  const next = mark ? order[order.indexOf(current) + 1] : undefined;
-  open(next ?? current);
+  // Marking goes on to the next photo of the series; clearing and the last
+  // photo stay.
+  const last = index + 1 >= seriesList[seriesIndex].photos.length;
+  open(seriesIndex, mark && !last ? index + 1 : index, "keep");
+}
+
+async function copyResult() {
+  const button = document.getElementById("copy");
+  await navigator.clipboard.writeText(
+    resultText(seriesList, marks, threshold()),
+  );
+  button.textContent = "Skopiowano";
+  setTimeout(() => (button.textContent = "Kopiuj wynik"), 1500);
 }
 
 slider.addEventListener("input", () => {
   render();
   save();
 });
-document.getElementById("copy").addEventListener("click", async () => {
-  await navigator.clipboard.writeText(resultText(photos, marks, threshold()));
-  document.getElementById("copy").textContent = "Skopiowano";
-  setTimeout(
-    () => (document.getElementById("copy").textContent = "Kopiuj wynik"),
-    1500,
-  );
-});
+document.getElementById("copy").addEventListener("click", copyResult);
 document
   .getElementById("close")
   .addEventListener("click", () => viewer.close());

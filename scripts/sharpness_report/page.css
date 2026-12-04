@@ -85,16 +85,11 @@ button:focus-visible,
   margin: 8px 16px;
   color: var(--muted);
 }
-.columns {
-  display: grid;
-  grid-template-columns: 2fr 2fr 1fr;
-  gap: 16px;
+#rows {
   padding: 0 16px 32px;
 }
-@media (max-width: 900px) {
-  .columns {
-    grid-template-columns: 1fr;
-  }
+.row {
+  border-top: 1px solid var(--line);
 }
 h2 {
   font-size: 16px;
@@ -106,7 +101,7 @@ h2 span {
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 8px;
 }
 .tile {
@@ -150,6 +145,10 @@ h2 span {
 .tile[data-mark="blurry"] {
   box-shadow: inset 0 0 0 3px var(--blurry);
 }
+.tile[data-wrong] {
+  outline: 3px dashed var(--blurry);
+  outline-offset: -3px;
+}
 .tile[data-wrong] .score::after {
   content: " ✗";
   color: var(--blurry);
@@ -157,17 +156,26 @@ h2 span {
 .badge {
   position: absolute;
   top: 6px;
-  right: 6px;
   padding: 1px 6px;
   border-radius: 4px;
   font-size: 11px;
   color: #fff;
 }
-.badge.sharp {
+.badge:empty {
+  display: none;
+}
+.badge.auto {
+  left: 6px;
+}
+.badge.auto[data-kind="sharpest"] {
   background: var(--sharp);
 }
-.badge.blurry {
+.badge.auto[data-kind="less"] {
   background: var(--blurry);
+}
+.badge.own {
+  right: 6px;
+  background: #000a;
 }
 dialog {
   width: 100vw;

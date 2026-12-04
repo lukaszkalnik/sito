@@ -1,12 +1,13 @@
-"""Write a local page for choosing the blur threshold over a folder of photos.
+"""Write a local page for choosing the sharpness drop threshold within series.
 
 Run from the repo root:
-    uv run --with pillow scripts/sharpness_report.py <folder>
+    uv run --with pillow scripts/sharpness_report.py --series <folder>
 
-Measures every photo of the folder with the `sharpness` example of sito-core
-(nothing is cached or changed), makes 400 px thumbnails, and writes
-report.html into the folder, with its scripts and thumbnails in
-<folder>/.sharpness-report/. Serve the folder on localhost to open it, e.g.
+Measures every photo in a series of the folder (at the default gap) with the
+`sharpness` example of sito-core (nothing is cached or changed), makes 400 px
+thumbnails, and writes report.html into the folder, one row per series, with
+its scripts and thumbnails in <folder>/.sharpness-report/. Serve the folder on
+localhost to open it, e.g.
     python3 -m http.server --bind 127.0.0.1 --directory <folder> 8017
 and open http://127.0.0.1:8017/report.html. The page stays on the machine.
 """
@@ -35,10 +36,12 @@ class Photo:
     """One measured photo as the page needs it."""
 
     file: str  # path relative to the folder, with forward slashes
-    score: int | None
+    edge_width: float | None  # pixels; smaller is sharper
+    relative: float | None  # edge_width / the narrowest of its series
     unjudged: str | None
-    series: int | None
+    series: int
     taken_at: str
+    camera: str | None
     ms: float
     thumb: str | None
     view: str
@@ -114,10 +117,12 @@ def build_photos(folder: Path, measured: list[dict]) -> list[Photo]:
         photos.append(
             Photo(
                 file=file,
-                score=entry["score"],
+                edge_width=entry["edge_width"],
+                relative=entry["relative"],
                 unjudged=entry["unjudged"],
                 series=entry["series"],
                 taken_at=entry["taken_at"],
+                camera=entry["camera"],
                 ms=round(entry["decode_ms"] + entry["measure_ms"]),
                 thumb=thumb,
                 view=view,
@@ -146,13 +151,16 @@ def write_report(folder: Path, photos: list[Photo]) -> Path:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("folder", type=Path)
+    parser.add_argument(
+        "--series", type=Path, required=True, metavar="FOLDER", help="the folder of series"
+    )
     args = parser.parse_args()
-    folder = args.folder.expanduser().resolve()
+    folder = args.series.expanduser().resolve()
     measured = measure(folder)
     photos = build_photos(folder, measured)
     report = write_report(folder, photos)
-    print(f"{len(photos)} photos: {report}")
+    series = len({photo.series for photo in photos})
+    print(f"{len(photos)} photos in {series} series: {report}")
 
 
 if __name__ == "__main__":
