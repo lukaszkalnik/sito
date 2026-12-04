@@ -4,7 +4,7 @@ status: 🚧 in progress
 
 # Slice 17 – Sharpness within series
 
-Planned on 2026-11-21 as „Sharpness suggestion” (relative), turned into an absolute „Nieostre” mark on 2026-11-21/22 and revised on 2026-12-01. **Rewritten on 2026-12-04** after step 2 showed that an absolute blur mark does not work with this kind of measure (see [Why relative](#why-relative)): the slice now compares the photos **within each series**, to help reject the less sharp shots and pick the sharpest. The plan below waits for the user's review; the [history](#history) keeps what steps 1 and 2 did.
+Planned on 2026-11-21 as „Sharpness suggestion” (relative), turned into an absolute „Nieostre” mark on 2026-11-21/22 and revised on 2026-12-01. **Rewritten on 2026-12-04** after step 2 showed that an absolute blur mark does not work with this kind of measure (see [Why relative](#why-relative)): the slice now compares the photos **within each series**, to help reject the less sharp shots and pick the sharpest. The user approved the plan on 2026-12-04, with the three proposals [for the review](#for-the-review-claudes-proposals-2026-12-04); the [history](#history) keeps what steps 1 and 2 did. **Next: step 2** ([Order of work](#order-of-work)).
 
 ## Idea
 
@@ -120,6 +120,8 @@ Decided by the user on 2026-12-03 and 2026-12-04:
 - **Relative scoring within a series** (2026-12-04), meant to help reject the less sharp shots or pick the sharpest. This replaces the absolute „Nieostre” mark, the all-blurry series mark and the marks on single photos (decisions of 2026-12-01), and partly reverses „no star” (2026-11-22): the sharpest photo is marked, as a hint about sharpness, not as the best photo.
 
 ### For the review (Claude's proposals, 2026-12-04)
+
+Approved by the user on 2026-12-04 with the plan:
 
 1. Marks only in series with a clear difference (no „Najostrzejsze” when all shots are alike).
 2. Marks on grid tiles too, not only in the viewer, so the less sharp shots can be rejected from the grid.
