@@ -72,6 +72,15 @@ export interface TauriMock {
     relativeDir?: string;
     timeSource?: 'exif' | 'file' | 'takeout' | 'takeoutCorrected';
   };
+  /**
+   * The analysis pass: edge widths (hundredths of a pixel) by photo id, from
+   * which `get_focus_marks` marks the series like the backend does (photos
+   * without a width count as unjudged). With `measuredAfterMs` the widths
+   * arrive that long after `start_scan`, with `analysis-progress` (series
+   * photos at the default gap) halfway and then, and `focus-marks-changed`.
+   * Default: nothing measured.
+   */
+  focus?: { widths: Record<number, number>; measuredAfterMs?: number };
   /** Ids of photos already accepted. Default: none. */
   accepted?: number[];
   /** Ids of photos already rejected (and undoable), oldest first. Default: none. */

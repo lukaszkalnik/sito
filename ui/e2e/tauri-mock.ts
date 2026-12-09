@@ -104,6 +104,8 @@ export async function mockTauri(page: Page, mock: TauriMock): Promise<void> {
     };
     // Ids of accepted photos.
     const accepted = new Set<number>(m.accepted ?? []);
+    // Whether the widths of `m.focus` are measured yet.
+    let measured = m.focus !== undefined && m.focus.measuredAfterMs === undefined;
     // Event name → callback ids registered with `listen`.
     const listeners = new Map<string, number[]>();
     const emit = (event: string, payload: unknown = null) =>
@@ -195,6 +197,40 @@ export async function mockTauri(page: Page, mock: TauriMock): Promise<void> {
       return result;
     }
 
+    /** Mirrors `focus_marks` in core: drop threshold 1.35, tie tolerance 1.05. */
+    function focusMarks(gapSeconds: number): { sharpest: number[]; lessSharp: number[] } {
+      const marks = { sharpest: [] as number[], lessSharp: [] as number[] };
+      const widths = measured ? (m.focus?.widths ?? {}) : {};
+      const entries = timeline() as { id: number }[];
+      for (const { start, len } of series(gapSeconds) as { start: number; len: number }[]) {
+        const judged = entries
+          .slice(start, start + len)
+          .map((e) => e.id)
+          .filter((id) => widths[id] !== undefined);
+        if (judged.length < 2) continue;
+        const narrowest = Math.min(...judged.map((id) => widths[id]));
+        const less = judged.filter((id) => widths[id] * 100 >= narrowest * 135);
+        if (less.length === 0) continue;
+        marks.sharpest.push(...judged.filter((id) => widths[id] * 100 <= narrowest * 105));
+        marks.lessSharp.push(...less);
+      }
+      return marks;
+    }
+
+    /** Runs the mocked analysis pass of scan `scanId`: progress, then the widths. */
+    function analyse(scanId: number) {
+      const after = m.focus?.measuredAfterMs;
+      if (after === undefined) return;
+      const total = (series(10) as { len: number }[]).reduce((sum, s) => sum + s.len, 0);
+      // Halfway, so the main window listens already.
+      setTimeout(() => emit('analysis-progress', { scanId, done: 0, total }), after / 2);
+      setTimeout(() => {
+        measured = true;
+        emit('analysis-progress', { scanId, done: total, total });
+        emit('focus-marks-changed', scanId);
+      }, after);
+    }
+
     /** Mirrors `get_viewer_photo`: the photo with its series and the way on (ids). */
     function viewerPhoto(request: { id: number; mode: string; gap: number }): unknown {
       const entries = timeline() as { id: number }[];
@@ -266,6 +302,7 @@ export async function mockTauri(page: Page, mock: TauriMock): Promise<void> {
                 (i + 1) * (m.completing?.everyMs ?? 0),
               ),
             );
+            analyse(scanId);
             return m.scanResult.ok;
           }
           case 'get_timeline':
@@ -342,6 +379,13 @@ export async function mockTauri(page: Page, mock: TauriMock): Promise<void> {
             emit('accepted-changed');
             return { name: nameOf(id) };
           }
+          case 'get_focus_marks': {
+            const current = 'ok' in m.scanResult && m.scanResult.ok.scanId === args.scanId;
+            if (!current) return { sharpest: [], lessSharp: [] };
+            return focusMarks((args.maxGapSeconds as number | undefined) ?? 10);
+          }
+          case 'prioritize_analysis':
+            return null;
           case 'get_accepted_ids':
             return [...accepted].filter((id) => !rejected.includes(id));
           case 'check_for_update':

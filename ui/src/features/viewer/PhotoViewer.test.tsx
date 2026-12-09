@@ -309,20 +309,17 @@ describe('PhotoViewer', () => {
       render(<PhotoViewer {...viewerProps(pageOf(id), 'none', new Set([3]))} focusMarks={marks} />);
     }
 
-    function bar() {
-      return screen.getByRole('banner');
-    }
-
+    // The bar's badge is text; the strip's marks are images.
     it('shows the mark of the photo shown in the bar, with its tooltip', () => {
       renderMarked(3);
-      expect(within(bar()).getByText('Najostrzejsze')).toHaveAttribute(
+      expect(screen.getByText('Najostrzejsze')).toHaveAttribute(
         'title',
         'Najostrzejsze zdjęcie tej serii',
       );
       cleanup();
 
       renderMarked(1);
-      expect(within(bar()).getByText('Mniej ostre')).toHaveAttribute(
+      expect(screen.getByText('Mniej ostre')).toHaveAttribute(
         'title',
         'Wyraźnie mniej ostre niż najostrzejsze zdjęcie serii',
       );
@@ -330,11 +327,11 @@ describe('PhotoViewer', () => {
 
     it('shows no mark for an unmarked series photo or a single photo', () => {
       renderMarked(2);
-      expect(within(bar()).queryByText(/Najostrzejsze|Mniej ostre/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Najostrzejsze|Mniej ostre/)).not.toBeInTheDocument();
       cleanup();
 
       renderMarked(0);
-      expect(within(bar()).queryByText(/Najostrzejsze|Mniej ostre/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Najostrzejsze|Mniej ostre/)).not.toBeInTheDocument();
     });
 
     it('marks the strip thumbnails, next to the accepted check', () => {
