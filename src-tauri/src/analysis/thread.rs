@@ -72,7 +72,10 @@ fn run_pass(app: &AppHandle, ready: Ready, pass: &mut Pass) {
     let started = Instant::now();
     let end = loop {
         let _share = gate.work();
-        match pass.run_batch(&mut host) {
+        let end = pass.run_batch(&mut host);
+        app.state::<AnalysisState>()
+            .set_unstored(ready.scan_id, pass.unstored());
+        match end {
             BatchEnd::More => {}
             end @ (BatchEnd::Done | BatchEnd::Stopped) => break end,
         }

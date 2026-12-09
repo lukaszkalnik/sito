@@ -12,10 +12,13 @@
 pub mod host;
 mod thread;
 
+use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde::Serialize;
+use sito_core::analysis::Measurement;
 use sito_core::series::DEFAULT_MAX_GAP;
 use tauri::{AppHandle, Manager};
 
@@ -86,11 +89,20 @@ impl Default for Control {
     }
 }
 
+/// Measurements the pass of a scan could not store, by path.
+#[derive(Debug, Default)]
+struct Unstored {
+    scan_id: u64,
+    measurements: HashMap<PathBuf, Measurement>,
+}
+
 /// The pass's controls, shared by the commands and the pass thread.
 #[derive(Debug, Default)]
 pub struct AnalysisState {
     control: Mutex<Control>,
     woken: Condvar,
+    /// Kept apart from `control`, so reading marks never holds up the pass.
+    unstored: Mutex<Unstored>,
 }
 
 impl AnalysisState {
@@ -154,6 +166,26 @@ impl AnalysisState {
     /// [`Self::wait_for_work`]); clears it.
     pub fn take_change(&self) -> bool {
         std::mem::take(&mut self.lock().changed)
+    }
+
+    /// Records the measurements the pass of `scan_id` could not store (see
+    /// [`sito_core::analysis::Pass::unstored`]), replacing earlier ones.
+    pub fn set_unstored(&self, scan_id: u64, measurements: &HashMap<PathBuf, Measurement>) {
+        // Usually empty or a handful of photos, so copied whole.
+        *self.unstored.lock().unwrap_or_else(PoisonError::into_inner) = Unstored {
+            scan_id,
+            measurements: measurements.clone(),
+        };
+    }
+
+    /// The measurements of scan `scan_id` that are not stored, by path.
+    pub fn unstored(&self, scan_id: u64) -> HashMap<PathBuf, Measurement> {
+        let unstored = self.unstored.lock().unwrap_or_else(PoisonError::into_inner);
+        if unstored.scan_id == scan_id {
+            unstored.measurements.clone()
+        } else {
+            HashMap::new()
+        }
     }
 
     /// Waits until something changed while a folder is ready.
@@ -287,6 +319,20 @@ mod tests {
         state.set_ready(ready_scan(2));
 
         assert_eq!(state.priority(), None);
+    }
+
+    #[test]
+    fn unstored_measurements_belong_to_their_scan() {
+        let state = AnalysisState::default();
+        let measurements = HashMap::from([(PathBuf::from("/g/a.jpg"), Measurement::Unjudged)]);
+        assert!(state.unstored(1).is_empty());
+
+        state.set_unstored(1, &measurements);
+
+        assert_eq!(state.unstored(1), measurements);
+        assert!(state.unstored(2).is_empty());
+        state.set_unstored(2, &HashMap::new());
+        assert!(state.unstored(1).is_empty());
     }
 
     #[test]

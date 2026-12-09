@@ -5,6 +5,7 @@ mod analysis;
 mod cache_settings;
 mod drive;
 mod error;
+mod focus;
 mod language;
 mod menu;
 mod missing;
@@ -79,6 +80,7 @@ fn with_commands(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::W
         accept::unaccept_photo,
         accept::get_accepted_ids,
         analysis::prioritize_analysis,
+        focus::get_focus_marks,
         update::check_for_update,
         update::install_update,
         update::open_release_page,
