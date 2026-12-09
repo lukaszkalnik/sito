@@ -12,6 +12,7 @@ pub mod cache_dir;
 pub mod decode;
 pub mod dimensions;
 pub mod display;
+pub mod focus;
 mod limited_read;
 mod long_path;
 pub mod metadata;

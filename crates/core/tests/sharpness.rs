@@ -11,6 +11,7 @@ use sito_core::analysis::{
     BatchEnd, Interrupt, Measurement, Pass, PassHost, Progress, SeriesPhotos, Snapshot, Unreadable,
     measure,
 };
+use sito_core::focus::{FocusMark, FocusSettings, Widths, focus_marks};
 use sito_core::photo_cache::PhotoCache;
 use sito_core::series::{DEFAULT_MAX_GAP, Grouping, Pins};
 use sito_core::timeline::{Photo, build_timeline};
@@ -192,4 +193,59 @@ fn a_pass_over_a_measured_folder_measures_nothing_again() {
             total: 17
         })
     );
+}
+
+/// The focus marks of the fixtures at the default gap, from the widths the
+/// pass stored, by scene: the copies marked sharpest and less sharp.
+fn marks(host: &Host) -> HashMap<String, (Vec<String>, Vec<String>)> {
+    let timeline = build_timeline(&fixtures(), |_| {}).unwrap();
+    let removed = vec![false; timeline.photos.len()];
+    let grouping = Grouping::new(
+        &timeline.photos,
+        &removed,
+        DEFAULT_MAX_GAP,
+        &Pins::default(),
+    );
+    let photos: Vec<&Photo> = timeline.photos.iter().collect();
+    let stored = host.cache.measurements(&photos).unwrap();
+    let widths: Widths = stored
+        .iter()
+        .enumerate()
+        .filter_map(|(position, m)| Some((position, (*m)?.width()?)))
+        .collect();
+    let marks = focus_marks(&grouping, &widths, FocusSettings::default());
+    let mut by_scene: HashMap<String, (Vec<String>, Vec<String>)> = HashMap::new();
+    for (position, photo) in timeline.photos.iter().enumerate() {
+        let (scene, copy) = scene_and_copy(&photo.path);
+        let entry = by_scene.entry(scene).or_default();
+        match marks.get(position) {
+            Some(FocusMark::Sharpest) => entry.0.push(copy),
+            Some(FocusMark::LessSharp) => entry.1.push(copy),
+            None => {}
+        }
+    }
+    for (sharpest, less_sharp) in by_scene.values_mut() {
+        sharpest.sort();
+        less_sharp.sort();
+    }
+    by_scene
+}
+
+#[test]
+fn the_marks_show_the_original_sharpest_and_strong_blur_less_sharp() {
+    let mut host = host();
+    Pass::default().run(&mut host);
+
+    let marks = marks(&host);
+
+    for scene in ["astronaut", "coffee"] {
+        let (sharpest, less_sharp) = &marks[scene];
+        // The noisy copy ties with the original; the copy at σ 0.5 lies
+        // around the tie tolerance (1.04–1.10), so it may tie too.
+        let mut ties = sharpest.clone();
+        ties.retain(|copy| copy != "1-sigma0.5");
+        assert_eq!(ties, ["0-original", "6-noisy"], "{scene}");
+        assert_eq!(less_sharp, &["3-sigma2", "4-sigma4", "5-motion"], "{scene}");
+    }
+    assert_eq!(marks["rocket"], (Vec::new(), Vec::new()));
 }
