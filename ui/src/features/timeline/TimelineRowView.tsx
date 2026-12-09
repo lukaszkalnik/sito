@@ -7,6 +7,7 @@ import type { SeriesLabel, TimelineEntry } from './api';
 import { formatDay, timeOf } from './format';
 import type { RowGroup, TimelineRow } from './layout';
 import { menuRequest, type MenuRequest } from './menuRequest';
+import type { FocusMarks } from '../focus/api';
 import { highlightOf, type Reveal } from './reveal';
 import { TimelineTile } from './TimelineTile';
 
@@ -21,6 +22,8 @@ export interface TileContext {
   acceptedIds: ReadonlySet<number>;
   /** The photos taken out of their series by hand, marked with a pencil. */
   pinnedIds?: ReadonlySet<number>;
+  /** The focus marks of series photos. */
+  focusMarks?: FocusMarks;
   /** The photos to highlight, if any. */
   highlighted: Reveal | null;
   /** The photo the viewer shows, if any. */
@@ -109,6 +112,7 @@ function TileList({
           followed={entry.id === context.followed}
           accepted={context.acceptedIds.has(entry.id)}
           pinned={context.pinnedIds?.has(entry.id) ?? false}
+          focus={context.focusMarks?.get(entry.id) ?? null}
           revision={context.revision}
           onMenu={context.onMenu}
         />

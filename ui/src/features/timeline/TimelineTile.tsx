@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 
 import { onFirstClick } from '../../clicks/firstClick';
 import { AcceptedBadge } from '../accept/AcceptedBadge';
+import type { FocusMark } from '../focus/api';
+import { FocusMarkIcon } from '../focus/FocusMarkIcon';
 import { PinnedBadge } from '../series-edit/EditedIcon';
 import type { TimelineEntry } from './api';
 import { FORMAT_BADGES } from './formatBadges';
@@ -35,6 +37,8 @@ interface TimelineTileProps {
   accepted?: boolean;
   /** Marked with a pencil: taken out of its series by hand. */
   pinned?: boolean;
+  /** The photo's focus mark within its series, if any. */
+  focus?: FocusMark | null;
   /**
    * Counts the timeline's changes. A thumbnail that failed loads again when
    * it changes, e.g. once a refresh found the photo's file at its new place.
@@ -142,11 +146,12 @@ function tileClass({ status, shape, instant, highlight, followed, accepted }: Ti
     .join(' ');
 }
 
-function TileBadges({ entry }: { entry: TimelineEntry }) {
+/** The badges in the top-right corner: format, file date and focus mark. */
+function TileBadges({ entry, focus }: { entry: TimelineEntry; focus: FocusMark | null }) {
   const { t } = useTranslation();
   const format = FORMAT_BADGES[entry.format];
   const fileDate = entry.timeSource === 'file';
-  if (format === null && !fileDate) return null;
+  if (format === null && !fileDate && focus === null) return null;
   return (
     <span className="timeline-tile-badges">
       {format !== null && <span className="timeline-tile-badge">{t(format)}</span>}
@@ -155,8 +160,27 @@ function TileBadges({ entry }: { entry: TimelineEntry }) {
           {t('timeline.fileDate')}
         </span>
       )}
+      {focus !== null && <FocusMarkIcon mark={focus} />}
     </span>
   );
+}
+
+/** The thumbnail's load handlers: loaded or failed, the turn passes on. */
+function passingTurn(
+  finished: () => void,
+  onLoad: (event: SyntheticEvent<HTMLImageElement>) => void,
+  onError: () => void,
+) {
+  return {
+    onLoad: (event: SyntheticEvent<HTMLImageElement>) => {
+      finished();
+      onLoad(event);
+    },
+    onError: () => {
+      finished();
+      onError();
+    },
+  };
 }
 
 /** One photo on the timeline: its thumbnail with capture time, file name and folder. */
@@ -169,6 +193,7 @@ export function TimelineTile({
   followed = false,
   accepted = false,
   pinned = false,
+  focus = null,
   revision = 0,
   onMenu,
 }: TimelineTileProps) {
@@ -193,20 +218,12 @@ export function TimelineTile({
           src={src}
           alt=""
           decoding={instant ? 'sync' : 'async'}
-          // Loaded or failed, the turn passes on.
-          onLoad={(event) => {
-            finished();
-            onLoad(event);
-          }}
-          onError={() => {
-            finished();
-            onError();
-          }}
+          {...passingTurn(finished, onLoad, onError)}
         />
       )}
       {status === 'error' && <BrokenThumbnail />}
       <TileCaption entry={entry} showFolder={showFolder} />
-      <TileBadges entry={entry} />
+      <TileBadges entry={entry} focus={focus} />
       <TileMarks accepted={accepted} pinned={pinned} />
       <OpenButton entry={entry} onOpen={onOpen} />
     </li>

@@ -153,6 +153,7 @@ export function PhotoViewer(props: PhotoViewerProps) {
             currentId={entry.id}
             scanId={scanId}
             acceptedIds={props.acceptedIds}
+            focusMarks={props.focusMarks}
             pulsedIds={props.pulsedIds}
             edited={photo.seriesEdited}
             onShow={onShow}

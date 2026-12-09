@@ -12,6 +12,7 @@
     "photosMissing": "Einige Fotos sind nicht mehr im geöffneten Ordner – sie wurden verschoben, umbenannt oder gelöscht.",
     "folderMissing": "Der geöffnete Ordner ist nicht mehr auf dem Datenträger – er wurde umbenannt oder verschoben, oder das Laufwerk wurde getrennt.",
     "completing": "Daten aus EXIF werden ergänzt: {{done, number}} von {{total, number}}.",
+    "analysing": "Schärfe wird bewertet: {{done, number}} von {{total, number}}.",
     "folder": "Ordner: {{path}}",
     "result": "{{photos}} gefunden.",
     "short": "{{photos}} · {{series}}",
@@ -113,6 +114,16 @@
     "badge": "Akzeptiert",
     "stripItem": "{{name}} (akzeptiert)",
     "failed": "Die Akzeptanz des Fotos konnte nicht geändert werden."
+  },
+  "focus": {
+    "sharpest": "Am schärfsten",
+    "sharpestHint": "Das schärfste Foto dieser Serie",
+    "lessSharp": "Weniger scharf",
+    "lessSharpHint": "Deutlich weniger scharf als das schärfste Foto der Serie",
+    "sharpestStripItem": "{{name}} (am schärfsten)",
+    "lessSharpStripItem": "{{name}} (weniger scharf)",
+    "acceptedSharpestStripItem": "{{name}} (akzeptiert, am schärfsten)",
+    "acceptedLessSharpStripItem": "{{name}} (akzeptiert, weniger scharf)"
   },
   "undo": {
     "button": "Rückgängig",

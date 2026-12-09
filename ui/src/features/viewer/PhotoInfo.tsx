@@ -3,6 +3,8 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import { useFormats, type Formats } from '../../i18n/formats';
+import type { FocusMark } from '../focus/api';
+import { FocusBadge } from '../focus/FocusBadge';
 import { CutPath } from '../../paths/CutPath';
 import { FolderIcon } from '../scan/FolderIcon';
 import { PinnedIcon } from '../series-edit/EditedIcon';
@@ -97,18 +99,21 @@ function PhotoFolder({ relativeDir }: { relativeDir: string }) {
 }
 
 /**
- * The photo's info on two lines: name, pinned mark, format badge and folder; then date,
+ * The photo's info on two lines: name, pinned mark, format badge, focus mark and folder; then date,
  * resolution, file size and date source note.
  */
 export function PhotoInfo({
   entry,
   details,
   pinned,
+  focus = null,
 }: {
   entry: TimelineEntry;
   details: PhotoDetails;
   /** Whether the photo is pinned as a single photo, marked after its name. */
   pinned: boolean;
+  /** The photo's focus mark within its series, if any. */
+  focus?: FocusMark | null;
 }) {
   return (
     <div className="viewer-info">
@@ -118,6 +123,7 @@ export function PhotoInfo({
         </span>
         {pinned && <PinnedIcon />}
         <FormatNote format={entry.format} />
+        {focus !== null && <FocusBadge mark={focus} />}
         <PhotoFolder relativeDir={entry.relativeDir} />
       </p>
       <PhotoFacts entry={entry} details={details} />

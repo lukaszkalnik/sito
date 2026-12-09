@@ -1,4 +1,5 @@
 import { type Ref, useEffect, useRef } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import { EditedIcon } from '../series-edit/EditedIcon';
@@ -6,8 +7,24 @@ import type { TimelineEntry } from '../timeline/api';
 import { menuRequest, type MenuRequest } from '../timeline/menuRequest';
 import { thumbnailUrl } from '../timeline/thumbnails';
 import { AcceptedBadge } from '../accept/AcceptedBadge';
+import type { FocusMark, FocusMarks } from '../focus/api';
+import { FocusMarkIcon } from '../focus/FocusMarkIcon';
 
 const NONE: ReadonlySet<number> = new Set();
+const NO_MARKS: FocusMarks = new Map();
+
+/** Translation keys of a strip item's name by its focus mark, without and with the accepted mark. */
+const ITEM_LABELS: Readonly<Record<FocusMark | 'none', readonly [string | null, string]>> = {
+  none: [null, 'accept.stripItem'],
+  sharpest: ['focus.sharpestStripItem', 'focus.acceptedSharpestStripItem'],
+  lessSharp: ['focus.lessSharpStripItem', 'focus.acceptedLessSharpStripItem'],
+};
+
+/** The accessible name of a strip item: the file name with its marks. */
+function itemLabel(t: TFunction, name: string, accepted: boolean, focus: FocusMark | null): string {
+  const key = ITEM_LABELS[focus ?? 'none'][accepted ? 1 : 0];
+  return key === null ? name : t(key, { name });
+}
 
 /** The class of a strip item. */
 function itemClass(current: boolean, pulsed: boolean): string {
@@ -25,6 +42,7 @@ interface StripItemProps {
   current: boolean;
   scanId: number;
   accepted: boolean;
+  focus: FocusMark | null;
   pulsed: boolean;
   onShow: (id: number) => void;
   onMenu: (request: MenuRequest) => void;
@@ -36,6 +54,7 @@ function StripItem({
   current,
   scanId,
   accepted,
+  focus,
   pulsed,
   onShow,
   onMenu,
@@ -47,7 +66,7 @@ function StripItem({
       ref={ref}
       type="button"
       className={itemClass(current, pulsed)}
-      aria-label={accepted ? t('accept.stripItem', { name: member.name }) : member.name}
+      aria-label={itemLabel(t, member.name, accepted, focus)}
       aria-current={current ? 'true' : undefined}
       onClick={() => onShow(member.id)}
       onContextMenu={(event) => {
@@ -57,13 +76,32 @@ function StripItem({
     >
       <img src={thumbnailUrl(scanId, member.id)} alt="" />
       {accepted && <AcceptedBadge />}
+      {focus !== null && (
+        <span className="viewer-strip-focus">
+          <FocusMarkIcon mark={focus} />
+        </span>
+      )}
     </button>
   );
 }
 
+interface SeriesStripProps {
+  members: readonly TimelineEntry[];
+  currentId: number;
+  scanId: number;
+  acceptedIds: ReadonlySet<number>;
+  focusMarks?: FocusMarks;
+  pulsedIds?: ReadonlySet<number>;
+  /** Whether the series was edited by hand. */
+  edited: boolean;
+  onShow: (id: number) => void;
+  onMenu: (request: MenuRequest) => void;
+}
+
 /**
- * Thumbnails of the series of the photo shown, the current one and the
- * accepted ones marked, and the `pulsedIds` pointed out with a few pulses.
+ * Thumbnails of the series of the photo shown, with the current one, the
+ * accepted ones and the focus marks marked, and the `pulsedIds` pointed out
+ * with a few pulses.
  * A series edited by hand starts with the pencil; a right-click (or the Menu
  * key) on a thumbnail asks for the edit menu of that photo.
  */
@@ -72,21 +110,12 @@ export function SeriesStrip({
   currentId,
   scanId,
   acceptedIds,
+  focusMarks = NO_MARKS,
   pulsedIds = NONE,
   edited,
   onShow,
   onMenu,
-}: {
-  members: readonly TimelineEntry[];
-  currentId: number;
-  scanId: number;
-  acceptedIds: ReadonlySet<number>;
-  pulsedIds?: ReadonlySet<number>;
-  /** Whether the series was edited by hand. */
-  edited: boolean;
-  onShow: (id: number) => void;
-  onMenu: (request: MenuRequest) => void;
-}) {
+}: SeriesStripProps) {
   const { t } = useTranslation();
   const currentRef = useRef<HTMLButtonElement>(null);
   // Stepping through a long series would otherwise leave the strip behind.
@@ -110,6 +139,7 @@ export function SeriesStrip({
             current={current}
             scanId={scanId}
             accepted={acceptedIds.has(member.id)}
+            focus={focusMarks.get(member.id) ?? null}
             pulsed={pulsedIds.has(member.id)}
             onShow={onShow}
             onMenu={onMenu}

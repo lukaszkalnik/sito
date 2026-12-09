@@ -206,6 +206,16 @@ div.viewer-error p {
   display: block;
 }
 
+/* The focus mark in the top-right corner; the accepted check stays bottom right. */
+.viewer-strip-focus {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1;
+  display: flex;
+  pointer-events: none;
+}
+
 .viewer-strip-item--current {
   border: 3px solid var(--accent);
   box-shadow: 0 0 10px 2px var(--accent);

@@ -1,0 +1,18 @@
+.focus-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.85);
+  color: #fff;
+}
+
+.focus-mark--sharpest {
+  background: #1a73e8;
+}
+
+.focus-mark--lessSharp {
+  background: #b26a00;
+}

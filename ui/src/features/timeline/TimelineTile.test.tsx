@@ -65,6 +65,45 @@ describe('TimelineTile', () => {
   });
 
   it.each([
+    ['sharpest', 'Najostrzejsze', 'Najostrzejsze zdjęcie tej serii'],
+    ['lessSharp', 'Mniej ostre', 'Wyraźnie mniej ostre niż najostrzejsze zdjęcie serii'],
+  ] as const)('marks a %s photo with its icon and tooltip', (focus, label, hint) => {
+    render(
+      <ul>
+        <TimelineTile entry={entry} scanId={3} showFolder onOpen={vi.fn()} focus={focus} />
+      </ul>,
+    );
+
+    const mark = screen.getByRole('img', { name: label });
+    expect(mark).toHaveAttribute('title', hint);
+    // Top right with the other badges, the accepted check stays bottom right.
+    expect(mark.closest('.timeline-tile-badges')).not.toBeNull();
+  });
+
+  it('shows the focus mark next to the accepted check', () => {
+    render(
+      <ul>
+        <TimelineTile
+          entry={{ ...entry, timeSource: 'exif' }}
+          scanId={3}
+          showFolder
+          onOpen={vi.fn()}
+          accepted
+          focus="sharpest"
+        />
+      </ul>,
+    );
+
+    expect(screen.getByRole('img', { name: 'Zaakceptowane' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Najostrzejsze' })).toBeInTheDocument();
+  });
+
+  it('shows no focus mark for an unmarked photo', () => {
+    renderTile();
+    expect(screen.queryByRole('img', { name: /ostre/i })).not.toBeInTheDocument();
+  });
+
+  it.each([
     ['Pulpit\\2024', 'Pulpit\\2024'],
     ['', 'folder główny'],
   ])('shows the folder %j to tell same-named photos apart', (relativeDir, text) => {

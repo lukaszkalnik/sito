@@ -12,6 +12,7 @@ import {
   type TimelineMode,
   type TimelineRow,
 } from './layout';
+import type { FocusMarks } from '../focus/api';
 import type { MenuRequest } from './menuRequest';
 import type { Reveal } from './reveal';
 import { TimelineRowView } from './TimelineRowView';
@@ -28,6 +29,8 @@ interface TimelineGridProps {
   acceptedIds: ReadonlySet<number>;
   /** The photos taken out of their series by hand, marked with a pencil. */
   pinnedIds?: ReadonlySet<number>;
+  /** The focus marks of series photos. */
+  focusMarks?: FocusMarks;
   /** Opens a photo full size. */
   onOpen: (entry: TimelineEntry) => void;
   /** A photo to scroll into view and highlight once the rows show it, e.g. one just restored. */
@@ -101,7 +104,7 @@ export function TimelineGrid({
   followed = null,
   savedPosition,
   revision = 0,
-  // What the tiles need as it is: scanId, acceptedIds, pinnedIds, onMenu.
+  // What the tiles need as it is: scanId, acceptedIds, pinnedIds, focusMarks, onMenu.
   ...tiles
 }: TimelineGridProps) {
   const scrollRef = useRef<HTMLDivElement>(null);

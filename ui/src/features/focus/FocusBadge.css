@@ -1,0 +1,20 @@
+.focus-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.focus-badge--sharpest {
+  background: #1a73e8;
+}
+
+.focus-badge--lessSharp {
+  background: #b26a00;
+}

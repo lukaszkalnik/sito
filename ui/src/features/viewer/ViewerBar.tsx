@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { onFirstClick } from '../../clicks/firstClick';
 import '../../controls/controls.css';
 import { AcceptButton } from '../accept/AcceptButton';
+import type { FocusMarks } from '../focus/api';
 import type { UndoState } from '../reject/api';
 import type { RejectDestination } from '../reject/destination';
 import { DestinationIcon } from '../reject/DestinationIcon';
@@ -24,6 +25,8 @@ export interface ViewerBarProps {
   rejectTo: RejectDestination;
   /** The accepted photos of the scan, marked in the bar and the series strip. */
   acceptedIds: ReadonlySet<number>;
+  /** The focus marks of the scan's series photos, shown in the bar and the series strip. */
+  focusMarks?: FocusMarks;
   /** Accepts the shown photo, or takes its mark off. */
   onToggleAccept: () => void;
   /** What "Cofnij" can undo. */
@@ -84,6 +87,7 @@ export function ViewerBar({
   entry,
   details,
   acceptedIds,
+  focusMarks,
   onToggleAccept,
   onReject,
   rejectTo,
@@ -97,7 +101,12 @@ export function ViewerBar({
   const { t } = useTranslation();
   return (
     <header className="viewer-bar">
-      <PhotoInfo entry={entry} details={details} pinned={pinned} />
+      <PhotoInfo
+        entry={entry}
+        details={details}
+        pinned={pinned}
+        focus={focusMarks?.get(entry.id) ?? null}
+      />
       <EditSeriesButton onEditSeries={onEditSeries} editButtonRef={editButtonRef} />
       <AcceptButton accepted={acceptedIds.has(entry.id)} onToggle={onToggleAccept} />
       <RejectButton rejectTo={rejectTo} onReject={onReject} />

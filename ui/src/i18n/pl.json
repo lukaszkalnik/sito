@@ -12,6 +12,7 @@
     "photosMissing": "Niektórych zdjęć nie ma już w otwartym folderze – zostały przeniesione, zmieniły nazwę lub usunięto je.",
     "folderMissing": "Otwartego folderu nie ma już na dysku – zmieniono jego nazwę, przeniesiono go lub odłączono dysk.",
     "completing": "Uzupełnianie dat z EXIF: {{done, number}} z {{total, number}}.",
+    "analysing": "Ocena ostrości: {{done, number}} z {{total, number}}.",
     "folder": "Folder: {{path}}",
     "result": "Znaleziono {{photos}}.",
     "short": "{{photos}} · {{series}}",
@@ -119,6 +120,16 @@
     "badge": "Zaakceptowane",
     "stripItem": "{{name}} (zaakceptowane)",
     "failed": "Nie udało się zmienić akceptacji zdjęcia."
+  },
+  "focus": {
+    "sharpest": "Najostrzejsze",
+    "sharpestHint": "Najostrzejsze zdjęcie tej serii",
+    "lessSharp": "Mniej ostre",
+    "lessSharpHint": "Wyraźnie mniej ostre niż najostrzejsze zdjęcie serii",
+    "sharpestStripItem": "{{name}} (najostrzejsze)",
+    "lessSharpStripItem": "{{name}} (mniej ostre)",
+    "acceptedSharpestStripItem": "{{name}} (zaakceptowane, najostrzejsze)",
+    "acceptedLessSharpStripItem": "{{name}} (zaakceptowane, mniej ostre)"
   },
   "undo": {
     "button": "Cofnij",

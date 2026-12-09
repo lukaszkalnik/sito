@@ -12,6 +12,7 @@
     "photosMissing": "Some photos are no longer in the open folder – they were moved, renamed or deleted.",
     "folderMissing": "The open folder is no longer on the disk – it was renamed or moved, or the drive was disconnected.",
     "completing": "Adding dates from EXIF: {{done, number}} of {{total, number}}.",
+    "analysing": "Rating sharpness: {{done, number}} of {{total, number}}.",
     "folder": "Folder: {{path}}",
     "result": "Found {{photos}}.",
     "short": "{{photos}} · {{series}}",
@@ -113,6 +114,16 @@
     "badge": "Accepted",
     "stripItem": "{{name}} (accepted)",
     "failed": "The photo's acceptance could not be changed."
+  },
+  "focus": {
+    "sharpest": "Sharpest",
+    "sharpestHint": "The sharpest photo of this series",
+    "lessSharp": "Less sharp",
+    "lessSharpHint": "Clearly less sharp than the sharpest photo of the series",
+    "sharpestStripItem": "{{name}} (sharpest)",
+    "lessSharpStripItem": "{{name}} (less sharp)",
+    "acceptedSharpestStripItem": "{{name}} (accepted, sharpest)",
+    "acceptedLessSharpStripItem": "{{name}} (accepted, less sharp)"
   },
   "undo": {
     "button": "Undo",

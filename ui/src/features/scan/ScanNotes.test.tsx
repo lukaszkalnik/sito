@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import '../../i18n';
+import i18n from '../../i18n';
 import { ScanNotes } from './ScanNotes';
 
 const noMissing = { photosMissing: false, onRefresh: () => {} };
@@ -35,6 +35,28 @@ describe('ScanNotes', () => {
     expect(
       screen.getByText('Sprawdzanie zmian… Uzupełnianie dat z EXIF: 5 z 10.'),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['pl', /^Ocena ostrości: 1234 z 8000\.$/],
+    ['en', /^Rating sharpness: 1,234 of 8,000\.$/],
+    ['de', /^Schärfe wird bewertet: 1\.234 von 8\.000\.$/],
+  ])('shows how far rating sharpness has got in %s', async (language, text) => {
+    await i18n.changeLanguage(language);
+    try {
+      render(
+        <ScanNotes
+          {...noMissing}
+          refreshing={false}
+          completing={null}
+          analysing={{ done: 1234, total: 8000 }}
+        />,
+      );
+
+      expect(screen.getByText(text)).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage('pl');
+    }
   });
 
   it('notes missing photos with a button to refresh', async () => {

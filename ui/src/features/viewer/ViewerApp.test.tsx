@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../../i18n';
 import { onTimelineChanged, rejectPhoto, undo, undoState } from '../reject/api';
+import { prioritizeAnalysis } from '../focus/api';
 import { refreshFolder } from '../scan/api';
 import type { TimelineEntry } from '../timeline/api';
 import { getTimeline } from '../timeline/api';
@@ -35,6 +36,12 @@ vi.mock('../timeline/thumbnails', () => ({
   thumbnailUrl: (scanId: number, id: number) => `thumb://localhost/${id}?scan=${scanId}`,
 }));
 vi.mock('../scan/api', () => ({ refreshFolder: vi.fn(() => Promise.resolve()) }));
+vi.mock('../focus/api', () => ({
+  getFocusMarks: vi.fn(() => Promise.resolve(new Map())),
+  onFocusMarksChanged: vi.fn(() => Promise.resolve(() => {})),
+  onAnalysisProgress: vi.fn(() => Promise.resolve(() => {})),
+  prioritizeAnalysis: vi.fn(() => Promise.resolve()),
+}));
 vi.mock('../accept/api', () => ({
   getAcceptedIds: vi.fn(() => Promise.resolve([])),
   onAcceptedChanged: vi.fn(() => Promise.resolve(() => {})),
@@ -281,6 +288,24 @@ describe('ViewerApp', () => {
       await vi.waitFor(() => expect(getViewerPhoto).toHaveBeenCalledTimes(2));
       expect(setWindowTitle).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('asks for the series of the photo it shows to be rated first', async () => {
+    vi.mocked(getViewerPhoto).mockImplementation((request) =>
+      Promise.resolve(page(request.id, request.id === 3 ? 4 : null)),
+    );
+    vi.mocked(rejectPhoto).mockResolvedValue({
+      name: 'IMG_3.jpg',
+      to: { kind: 'folder', folder: 'Odrzucone' },
+    });
+    render(<ViewerApp />);
+    await screen.findByText('IMG_3.jpg', { selector: '.viewer-name' });
+    await vi.waitFor(() => expect(prioritizeAnalysis).toHaveBeenLastCalledWith(3));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Odrzuć' }));
+    await screen.findByText('IMG_4.jpg', { selector: '.viewer-name' });
+
+    await vi.waitFor(() => expect(prioritizeAnalysis).toHaveBeenLastCalledWith(4));
   });
 
   it('shows its photo without loading the whole timeline', async () => {

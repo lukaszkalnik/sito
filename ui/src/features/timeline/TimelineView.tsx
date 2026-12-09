@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { type ComponentProps, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useAcceptedIds } from '../accept/useAcceptedIds';
+import { useAnalysisProgress } from '../focus/useAnalysisProgress';
+import { useFocusMarks } from '../focus/useFocusMarks';
 import type { Undone, UndoState } from '../reject/api';
 import type { ScanSummary } from '../scan/api';
 import { ScanNotes } from '../scan/ScanNotes';
@@ -97,6 +99,7 @@ function TimelineBody(props: TimelineBodyProps) {
   const { timeline, mode, gap, scanId, acceptedIds, reveal, onRevealed, followed } = props;
   const { savedPosition, revision, onMenu } = props;
   const { t } = useTranslation();
+  const focusMarks = useFocusMarks(scanId, gap);
   switch (timeline.status) {
     case 'loading':
       return <p className="timeline-message">{t('timeline.loading')}</p>;
@@ -124,6 +127,7 @@ function TimelineBody(props: TimelineBodyProps) {
           scanId={scanId}
           acceptedIds={acceptedIds}
           pinnedIds={timeline.pinnedIds}
+          focusMarks={focusMarks}
           reveal={reveal}
           onRevealed={onRevealed}
           followed={followed}
@@ -190,6 +194,15 @@ function TimelineBar(props: TimelineBarProps) {
   );
 }
 
+/** The notes on background work of the scan in `summary`, rating sharpness included. */
+function BackgroundNotes({
+  summary,
+  ...notes
+}: { summary: ScanSummary } & Omit<ComponentProps<typeof ScanNotes>, 'refreshing' | 'analysing'>) {
+  const analysing = useAnalysisProgress(summary.scanId);
+  return <ScanNotes refreshing={summary.refreshing} analysing={analysing} {...notes} />;
+}
+
 /** Full-window view of a finished scan: summary bar and the timeline grid. */
 export function TimelineView(props: TimelineViewProps) {
   const { path, summary, completing, missing, busy, onChooseAnother, onRefresh } = props;
@@ -235,8 +248,8 @@ export function TimelineView(props: TimelineViewProps) {
         onClose={seriesMenu.close}
       />
       <Toast message={toast} onUndo={() => void undo()} />
-      <ScanNotes
-        refreshing={summary.refreshing}
+      <BackgroundNotes
+        summary={summary}
         completing={completing}
         photosMissing={missing === 'photos'}
         onRefresh={refresh}

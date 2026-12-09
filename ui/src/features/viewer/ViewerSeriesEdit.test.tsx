@@ -32,6 +32,12 @@ vi.mock('../timeline/thumbnails', () => ({
   thumbnailUrl: (scanId: number, id: number) => `thumb://localhost/${id}?scan=${scanId}`,
 }));
 vi.mock('../scan/api', () => ({ refreshFolder: vi.fn(() => Promise.resolve()) }));
+vi.mock('../focus/api', () => ({
+  getFocusMarks: vi.fn(() => Promise.resolve(new Map())),
+  onFocusMarksChanged: vi.fn(() => Promise.resolve(() => {})),
+  onAnalysisProgress: vi.fn(() => Promise.resolve(() => {})),
+  prioritizeAnalysis: vi.fn(() => Promise.resolve()),
+}));
 vi.mock('../accept/api', () => ({
   getAcceptedIds: vi.fn(() => Promise.resolve([])),
   onAcceptedChanged: vi.fn(() => Promise.resolve(() => {})),

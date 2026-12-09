@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 
 import { useAcceptedIds } from '../accept/useAcceptedIds';
 import { useToggleAccept } from '../accept/useToggleAccept';
+import { prioritizeAnalysis, type FocusMarks } from '../focus/api';
+import { useFocusMarks } from '../focus/useFocusMarks';
 import { rejectErrorCode, rejectPhoto, type Rejected, type Undone } from '../reject/api';
 import type { RejectDestination } from '../reject/destination';
 import { useRejectDestination } from '../reject/useRejectDestination';
@@ -83,6 +85,8 @@ interface ReadyViewerProps {
   undo: UndoControls;
   /** The accepted photos of the scan. */
   acceptedIds: ReadonlySet<number>;
+  /** The focus marks of the scan's series photos. */
+  focusMarks: FocusMarks;
   /** Photos of the strip to point out, e.g. those an undone edit changed. */
   pulsedIds: ReadonlySet<number>;
   /** Points out photos of the strip. */
@@ -151,10 +155,20 @@ function useAnnounceShown(scanId: number, id: number) {
   }, [scanId, id]);
 }
 
+/** Asks the analysis pass to measure the series of photo `id` next, if it is not measured yet. */
+function usePrioritizeAnalysis(scanId: number, id: number) {
+  useEffect(() => {
+    prioritizeAnalysis(id).catch((err: unknown) =>
+      console.error('Cannot ask for the series to be rated first', err),
+    );
+  }, [scanId, id]);
+}
+
 /** The viewer once its photo has loaded. */
 function ReadyViewer(props: ReadyViewerProps) {
   const { request, photo, onShowId, undo, acceptedIds, pulsedIds, onPulse } = props;
   useAnnounceShown(request.scanId, photo.entry.id);
+  usePrioritizeAnalysis(request.scanId, photo.entry.id);
   const [destination] = useRejectDestination();
   const reject = useReject(props, destination);
   const toggleAccept = useToggleAccept(acceptedIds, undo.showToast);
@@ -175,6 +189,7 @@ function ReadyViewer(props: ReadyViewerProps) {
       onReject={() => void reject()}
       rejectTo={destination}
       acceptedIds={acceptedIds}
+      focusMarks={props.focusMarks}
       pulsedIds={pulsedIds}
       onToggleAccept={() => void toggleAccept(photo.entry.id)}
       undoState={undo.undoState}
@@ -232,6 +247,7 @@ function ViewerPage({
   onShowId,
   undo,
   acceptedIds,
+  focusMarks,
   pulsedIds,
   onPulse,
 }: Omit<ReadyViewerProps, 'photo'>) {
@@ -257,6 +273,7 @@ function ViewerPage({
           onShowId={onShowId}
           undo={undo}
           acceptedIds={acceptedIds}
+          focusMarks={focusMarks}
           pulsedIds={pulsedIds}
           onPulse={onPulse}
         />
@@ -301,6 +318,7 @@ function LoadedViewer({
   );
   const undo = useUndo(request.gap, showUndone);
   const acceptedIds = useAcceptedIds(request.scanId);
+  const focusMarks = useFocusMarks(request.scanId, request.gap);
   // F5 checks the folder here too, instead of reloading the window.
   useShortcuts({ refresh: refreshInBackground });
 
@@ -314,6 +332,7 @@ function LoadedViewer({
           onShowId={onShowId}
           undo={undo}
           acceptedIds={acceptedIds}
+          focusMarks={focusMarks}
           pulsedIds={pulsedIds}
           onPulse={pulse}
         />

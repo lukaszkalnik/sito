@@ -30,6 +30,12 @@ vi.mock('../reject/api', async (importActual) => ({
   undo: vi.fn(),
   onTimelineChanged: vi.fn(() => Promise.resolve(() => {})),
 }));
+vi.mock('../focus/api', () => ({
+  getFocusMarks: vi.fn(() => Promise.resolve(new Map())),
+  onFocusMarksChanged: vi.fn(() => Promise.resolve(() => {})),
+  onAnalysisProgress: vi.fn(() => Promise.resolve(() => {})),
+  prioritizeAnalysis: vi.fn(() => Promise.resolve()),
+}));
 vi.mock('../accept/api', () => ({
   getAcceptedIds: vi.fn(() => Promise.resolve([])),
   onAcceptedChanged: vi.fn(() => Promise.resolve(() => {})),
